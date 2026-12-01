@@ -10,7 +10,5 @@ logs/
 *.db-wal
 *.db-shm
 .env
-results/*/
-!results/.gitkeep
 var/
 .ci/

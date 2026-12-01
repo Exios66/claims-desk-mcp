@@ -17,6 +17,16 @@ data = [
     "pandas>=2.2",
     "numpy>=1.26",
 ]
+# The eval harness: Claude through the Anthropic SDK; the open-weight model through vLLM's
+# OpenAI-compatible endpoint.
+eval = [
+    "anthropic>=2.15,<3",
+    "openai>=3,<4",
+]
+# Deploying the open-weight model (deploy/modal_llm.py).
+deploy = [
+    "modal==1.6.4",
+]
 telemetry = [
     "opentelemetry-sdk>=1.30",
     "opentelemetry-exporter-otlp-proto-http>=1.30",
@@ -44,6 +54,7 @@ packages = ["src/claims_mcp"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 120

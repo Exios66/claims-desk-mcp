@@ -7,8 +7,9 @@ exposure, row-level access, a human confirmation step for writes, an audit trail
 All data is synthetic. No real people, policies or claims; no SSNs, street addresses or birth dates; phone
 numbers are stored masked.
 
-**Status:** M0 (data, schema) and M1 (server) are done. The eval harness (M2), experiments (M3) and case study
-(M4) are not built yet. See [Roadmap](#roadmap).
+**Status:** M0 (data, schema) and M1 (server) are done. M2's eval (200 cases, harness, grader) is built and verified;
+its first model run is waiting on an API key. Experiments (M3) and the case study (M4) are not started. See
+[Roadmap](#roadmap) and [docs/eval.md](docs/eval.md).
 
 ## Quickstart
 
@@ -116,11 +117,25 @@ make ci-container  # the same jobs inside python:<ver>-slim images (docker or po
 |---|---|
 | lint | `ruff check`, with rules pinned in `pyproject.toml` so results don't depend on local config |
 | schemas | every tool schema is valid JSON Schema 2020-12 and matches the snapshot in `ci/tool_schemas.json` |
-| test | pytest (in-memory MCP client): roles, row-level access, confirmation, idempotency, limits, data invariants |
+| test | pytest (in-memory MCP client): roles, row-level access, confirmation, idempotency, limits, data invariants, grader |
+| cases | eval cases regenerate identically and every expected answer still matches live tool output |
 | data | rebuilds the database from the committed SynthETIC outputs and compares it table by table |
 
 `make hooks` runs `ci-fast` before every `git push`. After a deliberate tool change, `make schemas-update`
 refreshes the contract snapshot.
+
+## Eval
+
+200 hand-checkable cases across eight slices, a harness that runs Claude (or an open-weight model on Modal) against
+the real server, and a code-only grader with bootstrap confidence intervals. Details in [docs/eval.md](docs/eval.md).
+
+```bash
+make eval-oracle   # model-free self-test: 100%, no cost
+```
+
+```bash
+make eval-haiku    # first real run, capped at $2; needs ANTHROPIC_API_KEY
+```
 
 ## Roadmap
 
@@ -128,7 +143,7 @@ refreshes the contract snapshot.
 |---|---|
 | M0: data, schema | done |
 | M1: 8 tools, roles over stdio, audit, tests, works in Claude Code | done (risk tier stubbed) |
-| M2: 200 eval cases, harness, grader, first Haiku run | not started |
+| M2: 200 eval cases, harness, grader, first Haiku run | built and verified; Haiku run waiting on `ANTHROPIC_API_KEY` |
 | M3: four experiments and charts | not started |
 | M4: case study, demo video; Streamable HTTP and OAuth if time allows | not started |
 
