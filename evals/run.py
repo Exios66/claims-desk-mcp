@@ -80,7 +80,8 @@ async def main_async(args: argparse.Namespace) -> Path:
     )
     out.mkdir(parents=True, exist_ok=True)
     sha, dirty = git_commit()
-    opts = HarnessOptions(max_turns=args.max_turns, descriptions=args.descriptions, result_format=args.result_format)
+    opts = HarnessOptions(max_turns=args.max_turns, descriptions=args.descriptions, result_format=args.result_format,
+                          decoys=args.decoys)
     config = {
         "model": model,
         "backend": args.backend,
@@ -90,6 +91,8 @@ async def main_async(args: argparse.Namespace) -> Path:
         "effort": args.effort if args.backend == "anthropic" else None,
         "strict": args.strict,
         "descriptions": args.descriptions,
+        "decoys": args.decoys,
+        "limited": bool(args.cases or args.slice or args.limit),
         "result_format": args.result_format,
         "max_turns": args.max_turns,
         "base_url": args.base_url if args.backend == "openai" else None,
@@ -152,6 +155,7 @@ def main() -> None:
     ap.add_argument("--strict", action="store_true", help="strict tool schemas")
     ap.add_argument("--descriptions", choices=["full", "terse"], default="full")
     ap.add_argument("--result-format", choices=["json", "text"], default="json")
+    ap.add_argument("--decoys", action="store_true", help="add 17 decoy tools (25 in all)")
     ap.add_argument("--max-turns", type=int, default=15)
     ap.add_argument("--max-cost", type=float, default=None, help="stop the run once this many USD are spent")
     ap.add_argument("--cases", help="comma-separated case IDs")
@@ -162,6 +166,9 @@ def main() -> None:
     args = ap.parse_args()
     if args.backend == "openai" and not args.base_url:
         ap.error("--base-url (or OPEN_WEIGHT_BASE_URL) is required for --backend openai")
+    from claims_mcp.telemetry import setup_tracing
+
+    setup_tracing("claims-desk-eval")  # no-op unless OTEL_EXPORTER_OTLP_ENDPOINT is set
     asyncio.run(main_async(args))
 
 

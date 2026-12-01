@@ -1,19 +1,19 @@
 # Convenience wrappers. CI itself is ci/run.sh (POSIX sh); these targets only call it.
-.PHONY: help install test lint ci ci-fast ci-container schemas schemas-update data data-check cases cases-check eval-oracle eval-haiku hooks clean
+.PHONY: help install test lint ci ci-fast ci-container schemas schemas-update data data-check cases cases-check eval-oracle eval-haiku experiments report architecture demo-check oauth-check audit hooks clean
 
 PY ?= python3
 
 help:  ## list targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/' | expand -t 18
 
-install:  ## editable install with dev, data and eval extras
-	$(PY) -m pip install -e '.[dev,data,eval]'
+install:  ## editable install with every extra except deploy
+	$(PY) -m pip install -e '.[dev,data,eval,report,telemetry]'
 
 test:  ## pytest in the current environment
 	$(PY) -m pytest
 
 lint:  ## ruff check
-	$(PY) -m ruff check src tests data ci agent evals deploy
+	$(PY) -m ruff check src tests data ci agent evals deploy docs scripts
 
 ci:  ## full local CI: clean checkout of HEAD, every Python found, all stages
 	sh ci/run.sh
@@ -47,6 +47,24 @@ eval-oracle:  ## run the eval with the model-free oracle (expects 100%, costs no
 
 eval-haiku:  ## first real run: Claude Haiku 5.5 on the dev split (needs ANTHROPIC_API_KEY)
 	$(PY) -m evals.run --model claude-haiku-5-5 --split dev --runs 1 --max-cost 2
+
+experiments:  ## dry run of the four experiments: plan and estimated cost (spends nothing)
+	$(PY) -m evals.experiments
+
+report:  ## case-study figures and tables from results/experiments.json
+	$(PY) -m evals.report
+
+architecture:  ## redraw the architecture diagram (light and dark)
+	$(PY) docs/make_architecture.py
+
+demo-check:  ## rehearse the demo's three steps without a model
+	$(PY) scripts/demo_rehearsal.py
+
+oauth-check:  ## end-to-end OAuth checks against a local Keycloak (see deploy/keycloak)
+	$(PY) ci/check_oauth.py
+
+audit:  ## summarize the server's audit log
+	claims-desk-audit var/audit.jsonl
 
 hooks:  ## run ci-fast before every git push
 	git config core.hooksPath ci/hooks

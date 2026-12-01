@@ -36,10 +36,17 @@ dev = [
     "anyio>=4",
     "jsonschema>=4.20",
     "ruff>=0.6",
+    "uvicorn>=0.30",
+    "opentelemetry-sdk>=1.30",
+]
+# Figures for the case study (evals/report.py).
+report = [
+    "matplotlib>=3.9",
 ]
 
 [project.scripts]
 claims-desk-mcp = "claims_mcp.server:main"
+claims-desk-audit = "claims_mcp.audit_report:main"
 
 [build-system]
 requires = ["hatchling"]

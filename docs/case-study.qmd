@@ -1,0 +1,86 @@
+---
+title: "Claims desk MCP: safe, measurable tool access for agents"
+subtitle: "An MCP server for a fictional insurer's claims desk, with role-based tools, a human confirmation step, and a 200-case tool-call eval"
+format:
+  html:
+    toc: true
+    respect-user-color-scheme: true
+    theme:
+      light: flatly
+      dark: darkly
+---
+
+## The problem
+
+Agents are only as useful as the systems they can reach, and a claims desk is a system of record: it holds
+policies, coverage limits, payments and decisions about real money. Giving an agent access raises three
+questions this project answers with working code and measurements:
+
+1. **Safety.** Can each caller only see and do what their role allows, with writes confirmed by a person and
+   every call audited?
+2. **Reliability.** Does the model pick the right tool, pass the right arguments, ask when a request is ambiguous,
+   and refuse what it isn't allowed to do?
+3. **Cost.** What is the cheapest model that clears the accuracy bar, and what moves accuracy most?
+
+Everything runs on synthetic data for **Tamarack Shoals Mutual**, a fictional motor and home insurer: no real
+people, no SSNs, no addresses, phone numbers stored masked.
+
+## What I built
+
+![Architecture: a model calls tools through an MCP client; the server checks role, rate-limits, audits and runs one of eight tools against SQLite; status changes wait for a person.](figures/architecture-light.svg){.light-content}
+![Architecture: a model calls tools through an MCP client; the server checks role, rate-limits, audits and runs one of eight tools against SQLite; status changes wait for a person.](figures/architecture-dark.svg){.dark-content}
+
+- **Eight tools** on the official MCP Python SDK (protocol revision 2026-07-28): search, policy, claims, one claim,
+  coverage, add note, change status, and a telematics risk tier. Each has a typed input schema (ID patterns,
+  enums, ISO dates), an output schema, a description with an example, and read-only or write annotations.
+- **Deterministic logic in tools.** `check_coverage` runs a rules table; a coverage or payout answer is never
+  the model's guess. The same rules decided which synthetic claims were denied, so data and tool agree.
+- **Least privilege.** `tools/list` varies by role (viewer, adjuster, supervisor), the server re-checks every
+  call, and adjusters get "not found" for claims outside their queue, worded exactly like a missing claim.
+- **Confirmation the model can't fake.** A status change answers `input_required`; the client asks a person; the
+  change applies only on an explicit yes. The pending change rides in sealed `requestState`, bound to the request
+  and the authenticated user, so a replayed or edited confirmation is rejected.
+- **Two transports.** stdio with the role from the environment, and Streamable HTTP as an OAuth 2.1 resource
+  server: protected resource metadata, JWT checks against the issuer's keys, audience bound to the server's URL,
+  and a role that needs both a granted scope and a realm role. Tested end to end against Keycloak (15 checks).
+- **Audit and traces.** A JSON line per call (caller, role, tool, argument hash, status, latency) and before/after
+  values for writes; OpenTelemetry spans that link the agent's model calls, MCP requests, tool execution and SQL.
+
+## How it's measured
+
+200 cases in eight slices: single lookups, argument extraction ("a burst pipe last Tuesday"), multi-step chains,
+ambiguity (two customers with the same name), permission (writes a role can't do), confirmation (the person
+accepts or declines), no-tool questions, and distractors where a similar tool is wrong. Half are for tuning
+(dev), half held out (test, reported here).
+
+Grading is code only, against the database: task success, tool selection (first call and sequence), argument
+accuracy, validation failures, refusal precision and recall, clarification rate, over-calling, faked
+confirmations, cost and latency. Expected answers come from SQL and the coverage rules, and a replay of each case's
+ideal tool calls against the live server agrees on all 200. Each case runs three times per model; intervals are
+95% bootstraps over cases.
+
+## Results
+
+{{< include figures/results-section.md >}}
+
+## What I'd do for production
+
+- Put the rules table under change control with its own tests per rule, and log the rule ID with every decision.
+- Move the database behind a service with row-level security, so the server's row filtering is a second layer.
+- Use the organization's identity provider with short-lived tokens, client ID metadata documents instead of
+  shared client IDs, and per-tenant audiences.
+- Ship the audit log to append-only storage, alert on denial spikes and rate-limit hits, and review writes daily.
+- Re-run the eval on every tool-description change and model upgrade, and block releases on the held-out score.
+- Red-team the injection surface (claim notes, customer email) with a dedicated suite; output escaping here is
+  hygiene, not a defense.
+
+## Honest limits
+
+- **Synthetic data.** The generators are calibrated to UK motor and home insurance; amounts are converted at a
+  fixed rate. Fine for testing tool use, not for pricing or reserving.
+- **A hand-built eval.** 200 generated cases with code-checked answers; still one author's idea of the work, with
+  a fixed answer-line format the agent is asked to use so grading can be done by code.
+- **Single tenant.** One database, one realm, local Keycloak; no multi-tenant isolation.
+- **Stub risk model.** The telematics tier is a transparent placeholder until that model exists.
+
+Code: [github.com/Exios66/claims-desk-mcp](https://github.com/Exios66/claims-desk-mcp)

@@ -37,7 +37,11 @@ should say.
   wrong tool, wrong argument, failed refusal, unneeded call, guessing, claiming a declined change.
 - CI's `cases` stage regenerates the cases and re-verifies them, so a server or data change that would silently break
   an expected answer fails CI.
-- `evals/cases/review.md` is a checklist for reading every case by hand. **Not yet done.**
+- A read-through found and fixed skew before any model ran: every coverage question in two slices expected
+  "covered" (an always-yes agent would have passed), claim-status questions were almost all "closed", some loss
+  phrases didn't fit the policy line, and one ambiguity case could fairly be answered with a refusal. Coverage
+  questions are now a designed mix (excluded perils, losses before the term, after expiry, after a lapse).
+- `evals/cases/review.md` is a checklist for reading every case by hand. **Not yet done by a second person.**
 
 ## Metrics
 
@@ -65,6 +69,38 @@ Claude runs need `ANTHROPIC_API_KEY`. Settings recorded in `config.json`: effort
 (set explicitly, because defaults differ by model), prompt caching on, no refusal fallback (a fallback would answer
 with a different model, so a refusal is scored as a failure), strict schemas off unless `--strict`. `--max-cost` stops
 a run once it has spent that many dollars.
+
+## Experiments
+
+[`evals/experiments.py`](../evals/experiments.py) defines the four experiments as arms of `evals.run`, all on the
+held-out test split with three runs per case:
+
+| Experiment | Arms | Models |
+|---|---|---|
+| 1-models | baseline settings | Haiku, Sonnet, Opus 5.5, plus the open-weight model if deployed |
+| 2-descriptions | full vs one-line descriptions (`--descriptions terse`) | Haiku, Sonnet |
+| 3-toolbox | 8 tools vs 25 (`--decoys`: 17 plausible read-only decoys, listed alphabetically among the real ones) | Haiku, Sonnet |
+| 4-results | structured JSON vs prose tool results (`--result-format text`) | Haiku, Sonnet |
+
+Baselines are shared, and any arm already in `results/` with the same settings and case file is reused.
+
+```bash
+python -m evals.experiments                       # dry run: plan and estimated cost
+```
+
+```bash
+python -m evals.experiments --run --max-cost 40   # spends money
+```
+
+The estimate uses measured tokens from earlier runs of the same model when there are any, and otherwise a
+heuristic from the prompt and tool-definition size (±50%). Before any run, the heuristic put all four experiments
+at about $39, mostly Sonnet and Opus.
+
+## Report
+
+`python -m evals.report` turns `results/experiments.json` into the case study's figures (light and dark SVGs,
+validated colour-blind-safe palette, direct labels) and a table view for each, plus
+`docs/figures/results-section.md`, which the case study includes.
 
 ## Open-weight model on Modal
 

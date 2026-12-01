@@ -2,14 +2,16 @@
 
 An [MCP](https://modelcontextprotocol.io) server for the claims desk of **Tamarack Shoals Mutual**, a fictional
 motor and home insurer, built to measure how well agents use tools against a system of record: role-based tool
-exposure, row-level access, a human confirmation step for writes, an audit trail, and (next) a tool-call eval.
+exposure, row-level access, a human confirmation step for writes, an audit trail, OAuth over HTTP, and a
+200-case tool-call eval with code-only grading.
 
 All data is synthetic. No real people, policies or claims; no SSNs, street addresses or birth dates; phone
 numbers are stored masked.
 
-**Status:** M0 (data, schema) and M1 (server) are done. M2's eval (200 cases, harness, grader) is built and verified;
-its first model run is waiting on an API key. Experiments (M3) and the case study (M4) are not started. See
-[Roadmap](#roadmap) and [docs/eval.md](docs/eval.md).
+**Status:** everything that doesn't spend money is built and tested: data, server, HTTP + OAuth (checked against
+Keycloak), the eval and its four experiments, the report, tracing, the demo rehearsal and the case-study page. The
+model runs are waiting on an API key, so the case study's Results section is a marked placeholder. See
+[Roadmap](#roadmap).
 
 ## Quickstart
 
@@ -23,9 +25,22 @@ pip install -e '.[dev]'
 CLAIMS_ROLE=adjuster CLAIMS_USER=ADJ-05 claims-desk-mcp
 ```
 
-The server speaks MCP over stdio (protocol revision 2026-07-28, official Python SDK `mcp` 2.3). Writes go to a
-working copy of the database in `var/` (created on first run), so `data/claims.db` stays pristine. Override with
-`CLAIMS_DB` or `CLAIMS_STATE_DIR`.
+The server speaks MCP (protocol revision 2026-07-28, official Python SDK `mcp` 2.3) over stdio, with the role
+from the environment, or over Streamable HTTP as an OAuth resource server (below). Writes go to a working copy of
+the database in `var/` (created on first run), so `data/claims.db` stays pristine. Override with `CLAIMS_DB` or
+`CLAIMS_STATE_DIR`.
+
+### Over HTTP with OAuth
+
+```bash
+CLAIMS_OAUTH_ISSUER=http://localhost:8080/realms/claims-desk claims-desk-mcp --transport http --port 8000
+```
+
+The server publishes protected resource metadata (RFC 9728), answers 401 with a pointer to it, verifies each JWT
+against the issuer's keys (signature, issuer, expiry, and audience bound to its own URL), and gives each request
+the highest role backed by both a granted scope (`claims.read`, `claims.write`, `claims.admin`) and a realm role
+the user holds. Confirmations are bound to the authenticated user. [deploy/keycloak/](deploy/keycloak/README.md)
+has a local realm; `python ci/check_oauth.py` runs 15 end-to-end checks against it (all pass on Keycloak 26.8.2).
 
 ### In Claude Code
 
@@ -37,7 +52,8 @@ working copy of the database in `var/` (created on first run), so `data/claims.d
 | `claims-desk-supervisor` | supervisor | `SUP-01` |
 
 Install the package (above), start `claude` in the repo and approve the project servers when asked. Then try:
-*"Is the hail claim on Dana Ortiz's policy covered, and what's left after the deductible?"*
+*"Is the hail claim on Dana Ortiz's policy covered, and what's left after the deductible?"* The full runbook is
+[docs/demo.md](docs/demo.md); `python scripts/demo_rehearsal.py` checks its steps without a model.
 
 ## Tools
 
@@ -76,8 +92,11 @@ the description-quality experiment.
   `isError` results the model can read. Note text is stripped of control and zero-width characters and has
   angle brackets escaped, and `get_claim` labels notes as untrusted. A planted note tries a prompt injection
   (see fixtures); real injection testing belongs to the red-team plan.
-- **Tracing.** The SDK opens a span per MCP request; the server adds spans for tool execution and SQL. Install
-  `.[telemetry]` and set `OTEL_EXPORTER_OTLP_ENDPOINT` to export (`deploy/compose.yaml` runs Jaeger).
+- **Observability.** The eval harness opens spans for each episode, model call and tool call; the SDK carries the
+  trace context to the server, whose tool-execution and SQL spans join the same trace. Counters and latency
+  histograms per tool, role and status go out as OpenTelemetry metrics. Install `.[telemetry]` and set
+  `OTEL_EXPORTER_OTLP_ENDPOINT` to export (`deploy/compose.yaml` runs Jaeger). Without a backend,
+  `claims-desk-audit var/audit.jsonl` summarizes calls, errors, p50/p95 latency, denials by role and writes.
 
 ## Data
 
@@ -120,22 +139,32 @@ make ci-container  # the same jobs inside python:<ver>-slim images (docker or po
 | test | pytest (in-memory MCP client): roles, row-level access, confirmation, idempotency, limits, data invariants, grader |
 | cases | eval cases regenerate identically and every expected answer still matches live tool output |
 | data | rebuilds the database from the committed SynthETIC outputs and compares it table by table |
+| oauth | the 15 end-to-end OAuth checks, when a local Keycloak is running (skipped otherwise) |
 
 `make hooks` runs `ci-fast` before every `git push`. After a deliberate tool change, `make schemas-update`
 refreshes the contract snapshot.
 
 ## Eval
 
-200 hand-checkable cases across eight slices, a harness that runs Claude (or an open-weight model on Modal) against
-the real server, and a code-only grader with bootstrap confidence intervals. Details in [docs/eval.md](docs/eval.md).
+200 cases across eight slices, a harness that runs Claude (or an open-weight model on Modal) against the real
+server, a code-only grader with bootstrap confidence intervals, four experiments (models; description quality; 8 vs
+25 tools; structured vs prose results), and a report that draws the case study's figures in light and dark. Details
+in [docs/eval.md](docs/eval.md).
 
 ```bash
 make eval-oracle   # model-free self-test: 100%, no cost
 ```
 
 ```bash
+make experiments   # dry run: the plan and its estimated cost (about $39 for everything), spends nothing
+```
+
+```bash
 make eval-haiku    # first real run, capped at $2; needs ANTHROPIC_API_KEY
 ```
+
+The case study is [docs/case-study.qmd](docs/case-study.qmd) (Quarto); `make report` fills its Results section from
+`results/`.
 
 ## Roadmap
 
@@ -144,8 +173,8 @@ make eval-haiku    # first real run, capped at $2; needs ANTHROPIC_API_KEY
 | M0: data, schema | done |
 | M1: 8 tools, roles over stdio, audit, tests, works in Claude Code | done (risk tier stubbed) |
 | M2: 200 eval cases, harness, grader, first Haiku run | built and verified; Haiku run waiting on `ANTHROPIC_API_KEY` |
-| M3: four experiments and charts | not started |
-| M4: case study, demo video; Streamable HTTP and OAuth if time allows | not started |
+| M3: four experiments and charts | runner, cost estimate and figures built; runs waiting on the key |
+| M4: case study, demo video; Streamable HTTP and OAuth | page, runbook, rehearsal, HTTP and OAuth done; results and video pending |
 
 ## License
 

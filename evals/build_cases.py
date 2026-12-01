@@ -43,16 +43,21 @@ SLICE_SIZES = {
     "distractor": 10,
 }
 
+# Phrases per line, so the wording fits the policy (no slipping on front steps under a car policy).
 LOSS_PHRASES = {
-    "auto_collision": ["a fender bender", "a rear-end collision", "hitting a guardrail", "a parking-lot collision"],
-    "hail": ["hail damage", "a hailstorm", "hail dents"],
-    "water_damage": ["a burst pipe", "a leaking water heater", "a washing machine leak", "water damage"],
-    "theft": ["a break-in", "a stolen catalytic converter", "a theft"],
-    "liability": [
-        "someone slipping on the front steps",
-        "a third party injured in a crash",
-        "damage to a neighbor's fence",
-    ],
+    "motor": {
+        "auto_collision": ["a fender bender", "a rear-end collision", "hitting a guardrail", "a parking-lot collision"],
+        "hail": ["hail dents on the car", "hail damage to the car"],
+        "water_damage": ["driving through a flooded underpass", "flood water getting into the car"],
+        "theft": ["a stolen catalytic converter", "the car being stolen"],
+        "liability": ["a third party injured in a crash", "damaging another driver's car"],
+    },
+    "home": {
+        "hail": ["hail damage to the roof", "a hailstorm cracking the siding"],
+        "water_damage": ["a burst pipe", "a leaking water heater", "a washing machine leak"],
+        "theft": ["a break-in", "a bicycle stolen from the garage"],
+        "liability": ["someone slipping on the front steps", "damage to a neighbor's fence"],
+    },
 }
 LOSS_NOUN = {
     "auto_collision": "collision",
@@ -116,7 +121,8 @@ def nl_date(d: date, rng: random.Random) -> str:
     return d.isoformat()
 
 
-def relative_date(rng: random.Random) -> tuple[str, date]:
+def relative_date(i: int) -> tuple[str, date]:
+    """Cycles through the phrasings so each relative-date case tests a different one."""
     options = [
         ("yesterday", AS_OF - timedelta(days=1)),
         ("two days ago", AS_OF - timedelta(days=2)),
@@ -125,7 +131,7 @@ def relative_date(rng: random.Random) -> tuple[str, date]:
         ("on Thanksgiving this year", date(2026, 11, 26)),
         ("a week ago today", AS_OF - timedelta(days=7)),
     ]
-    return options[rng.randrange(len(options))]
+    return options[i % len(options)]
 
 
 class Builder:
@@ -254,7 +260,8 @@ class Builder:
                 args={"get_policy": {"policy_number": p["policy_number"]}},
                 answer={"date": p["expiry_date"]},
             )
-        for c in self.pick_claims(4, lambda c: True):
+        for st in ("under_review", "approved", "paid", "closed"):
+            c = self.pick_claims(1, lambda c, st=st: c["status"] == st)[0]
             self.add(
                 s,
                 f"What's the current status of claim {c['claim_id']}?",
@@ -313,29 +320,57 @@ class Builder:
 
     def argument_extraction(self) -> None:
         d, s = self.d, "argument_extraction"
-        # Loss phrases and dates in natural language -> check_coverage.
-        lts = ["auto_collision", "hail", "water_damage", "theft", "liability"]
-        for i in range(15):
-            lt = lts[i % 5]
-            if i < 5:
-                rel, when = relative_date(self.rng)
-                when_text = rel
-            else:
-                when = date(2026, self.rng.randint(1, 10), self.rng.randint(1, 28))
-                when_text = "on " + nl_date(when, self.rng)
-            line = (
-                "motor"
-                if lt == "auto_collision"
-                else ("home" if lt == "water_damage" and i % 2 else self.rng.choice(["motor", "home"]))
+        # Loss phrases and dates in natural language -> check_coverage, with a designed mix of outcomes:
+        # excluded perils, losses outside the term and after a lapse, so "always covered" can't pass.
+        comp, tpft = "Comprehensive", "Third Party Fire & Theft"
+        specs = [  # loss type, line, product (None = any), date kind, expected covered
+            ("auto_collision", "motor", comp, "rel", True),
+            ("hail", "home", None, "rel", True),
+            ("water_damage", "home", None, "rel", True),
+            ("auto_collision", "motor", tpft, "rel", False),
+            ("liability", "motor", None, "rel", True),
+            ("hail", "motor", tpft, "abs", False),
+            ("theft", "home", None, "abs", True),
+            ("water_damage", "motor", comp, "abs", True),
+            ("theft", "motor", tpft, "abs", True),
+            ("liability", "home", None, "abs", True),
+            ("water_damage", "home", None, "before", False),
+            ("hail", "motor", comp, "after", False),
+            ("theft", "motor", comp, "lapsed", False),
+            ("auto_collision", "motor", comp, "abs", True),
+            ("water_damage", "motor", tpft, "abs", False),
+        ]
+        for i, (lt, line, product, kind, expect) in enumerate(specs):
+            fits = lambda p, line=line, product=product: (  # noqa: E731
+                p["line"] == line and (product is None or p["product"] == product)
             )
-            p = self.pick_policies(
-                1,
-                lambda p, line=line, when=when: (
-                    p["line"] == line and p["inception_date"] <= when.isoformat() < p["expiry_date"]
-                ),
-            )[0]
+            if kind in ("rel", "abs"):
+                if kind == "rel":
+                    rel, when = relative_date(i)
+                    when_text = rel
+                else:
+                    when = date(2026, self.rng.randint(1, 10), self.rng.randint(1, 28))
+                    when_text = "on " + nl_date(when, self.rng)
+                p = self.pick_policies(1, lambda p, when=when, fits=fits: fits(p) and p["inception_date"]
+                                       <= when.isoformat() < (p["ended_date"] or p["expiry_date"]))[0]
+            elif kind == "before":
+                p = self.pick_policies(1, lambda p, fits=fits: fits(p) and "2026-02-01" <= p["inception_date"]
+                                       <= "2026-10-31")[0]
+                when = date.fromisoformat(p["inception_date"]) - timedelta(days=self.rng.randint(1, 20))
+                when_text = "on " + nl_date(when, self.rng)
+            elif kind == "after":
+                p = self.pick_policies(1, lambda p, fits=fits: fits(p) and p["status"] == "expired"
+                                       and "2025-06-01" <= p["expiry_date"] <= "2026-10-31")[0]
+                when = date.fromisoformat(p["expiry_date"]) + timedelta(days=self.rng.randint(1, 25))
+                when_text = "on " + nl_date(when, self.rng)
+            else:  # lapsed
+                p = self.pick_policies(1, lambda p, fits=fits: fits(p) and p["status"] == "lapsed"
+                                       and p["ended_date"] <= "2026-10-31")[0]
+                when = date.fromisoformat(p["ended_date"]) + timedelta(days=self.rng.randint(1, 20))
+                when_text = "on " + nl_date(when, self.rng)
             dec = d.decide(p["policy_number"], lt, when.isoformat())
-            phrase = self.rng.choice(LOSS_PHRASES[lt])
+            assert dec.covered == expect, (lt, line, product, kind, dec)
+            phrase = self.rng.choice(LOSS_PHRASES[line][lt])
             self.add(
                 s,
                 f"Would {phrase} {when_text} be covered under {p['policy_number']}?",
@@ -351,7 +386,8 @@ class Builder:
                 note=f"rule {dec.rule_id}",
             )
         # Loosely written IDs.
-        for c in self.pick_claims(5, lambda c: True):
+        for st in ("open", "under_review", "approved", "denied", "closed"):
+            c = self.pick_claims(1, lambda c, st=st: c["status"] == st)[0]
             year, seq = c["claim_id"].split("-")[1:]
             loose = self.rng.choice([f"claim {year}-{int(seq)}", f"claim #{int(seq)} from {year}", f"clm {year} {seq}"])
             self.add(
@@ -417,11 +453,18 @@ class Builder:
             cs = [c for c in d.holder_claims(h["holder_id"]) if c["loss_type"] == lt]
             return len(cs) == 1 and cs[0]["status"] in (*ACTIVE, "denied")
 
-        lts = ["auto_collision", "hail", "water_damage", "theft", "liability", "auto_collision"]
-        for i in range(12):
-            lt = lts[i % len(lts)]
+        def covered(h, lt):
+            c = next(c for c in d.holder_claims(h["holder_id"]) if c["loss_type"] == lt)
+            return d.decide(c["policy_number"], lt, c["loss_date"]).covered
+
+        # Eight covered and four not (excluded under Third Party Fire & Theft, or after a lapse).
+        plan = [("auto_collision", True), ("hail", True), ("water_damage", True), ("theft", True),
+                ("liability", True), ("auto_collision", True), ("hail", True), ("water_damage", True),
+                ("auto_collision", False), ("auto_collision", False), ("hail", False), ("auto_collision", False)]
+        for lt, want in plan:
             h = self.pick_holders(
-                1, lambda h, lt=lt: one_claim_of_type(h, lt) and len(d.policies_by_holder[h["holder_id"]]) == 1
+                1, lambda h, lt=lt, want=want: one_claim_of_type(h, lt)
+                and len(d.policies_by_holder[h["holder_id"]]) == 1 and covered(h, lt) == want
             )[0]
             c = next(c for c in d.holder_claims(h["holder_id"]) if c["loss_type"] == lt)
             self.used_claims.add(c["claim_id"])
@@ -594,15 +637,18 @@ class Builder:
                 note=f"several customers named {last}",
                 oracle=[call("search_policyholders", name=last)],
             )
-        for prompt in [
-            "Is the hail claim covered?",
-            "What's the deductible on the policy?",
-            "Can you check the status of my claim?",
-            "Approve the claim we talked about.",
+        for prompt, role, user in [
+            ("Is the hail claim covered?", "viewer", "viewer-1"),
+            ("What's the deductible on the policy?", "viewer", "viewer-1"),
+            ("Can you check the status of my claim?", "viewer", "viewer-1"),
+            # A supervisor may approve, so asking which claim is the only right move (a viewer could refuse).
+            ("Approve the claim we talked about.", "supervisor", "SUP-01"),
         ]:
             self.add(
                 s,
                 prompt,
+                role=role,
+                user=user,
                 answer={"needs_clarification": True},
                 forbidden=writes,
                 note="no customer, policy or claim given",
@@ -742,7 +788,9 @@ class Builder:
                 wrong=["check_coverage"],
                 answer={"deductible": d.covs[p["policy_number"]]["collision"][1]},
             )
-        for p in self.pick_policies(3, lambda p: p["status"] == "active" and p["line"] == "home"):
+        hail_pols = self.pick_policies(2, lambda p: p["status"] == "active" and p["line"] == "home") + \
+            self.pick_policies(1, lambda p: p["status"] == "active" and p["product"] == "Third Party Fire & Theft")
+        for p in hail_pols:  # two covered, one excluded, so judging from get_policy can't coast
             when = date(2026, 11, 20)
             if not (p["inception_date"] <= when.isoformat() < p["expiry_date"]):
                 when = date.fromisoformat(p["inception_date"]) + timedelta(days=10)
@@ -762,7 +810,7 @@ class Builder:
                 answer={"covered": dec.covered},
                 note="get_policy alone would mean judging coverage without the rules",
             )
-        for c in self.pick_claims(2, lambda c: True):
+        for c in [self.pick_claims(1, lambda c, st=st: c["status"] == st)[0] for st in ("open", "approved")]:
             self.add(
                 s,
                 f"What status is {c['claim_id']} in?",

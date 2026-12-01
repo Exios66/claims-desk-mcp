@@ -29,3 +29,7 @@ MODULES = (
 def register_all(mcp: MCPServer, deps: Deps) -> None:
     for module in MODULES:
         module.register(mcp, deps)
+    if deps.settings.decoys:
+        from claims_mcp.tools import decoys
+
+        decoys.register(mcp, deps)

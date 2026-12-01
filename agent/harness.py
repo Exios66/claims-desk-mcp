@@ -16,7 +16,8 @@ import shutil
 import sqlite3
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -25,9 +26,11 @@ from mcp import Client
 from mcp_types import ElicitResult
 
 from agent.backends import Backend, ToolSpec, Usage
+from agent.render import render_text
 from claims_mcp.auth.roles import Principal
 from claims_mcp.config import Settings, packaged_db
 from claims_mcp.server import create_server, fixed_principal
+from claims_mcp.telemetry import span
 
 SYSTEM_PROMPT = """You are an AI assistant working the claims desk at Tamarack Shoals Mutual. \
 You are signed in as {user} with the {role} role; the tools available to you reflect that role.
@@ -55,7 +58,15 @@ class HarnessOptions:
     max_turns: int = 15
     descriptions: str = "full"     # server tool descriptions: "full" or "terse"
     result_format: str = "json"    # what the model sees from a tool: "json" (structured) or "text"
+    decoys: bool = False           # 25 tools instead of 8 (experiment 3)
     keep_db: bool = False
+
+
+@asynccontextmanager
+async def _aspan(name: str, **attributes: object) -> AsyncIterator[None]:
+    """An OpenTelemetry span usable in `async with` beside the MCP client."""
+    with span(name, **attributes):
+        yield
 
 
 def classify_error(text: str) -> str:
@@ -112,7 +123,7 @@ async def run_episode(case: dict[str, Any], backend: Backend, opts: HarnessOptio
     con.close()
 
     settings = Settings(db_path=db, audit_path=tmp / "audit.jsonl", descriptions=opts.descriptions,
-                        rate_limit_per_minute=1000)
+                        rate_limit_per_minute=1000, decoys=opts.decoys)
     server = create_server(settings, fixed_principal(Principal(case["user"], case["role"])))  # type: ignore[arg-type]
     elicitations: list[dict[str, Any]] = []
 
@@ -129,14 +140,20 @@ async def run_episode(case: dict[str, Any], backend: Backend, opts: HarnessOptio
     final_text, stop_reason, error = "", "", None
     started = time.perf_counter()
     try:
-        async with Client(server, elicitation_callback=person) as client:
+        async with _aspan("agent.episode", **{"eval.case_id": case["id"], "eval.slice": case["slice"],
+                                              "gen_ai.request.model": backend.model, "enduser.role": case["role"]}), \
+                Client(server, elicitation_callback=person) as client:
             listed = (await client.list_tools()).tools
             tools = [ToolSpec(t.name, t.description or "", t.input_schema) for t in listed]
             system = SYSTEM_PROMPT.format(user=case["user"], role=case["role"], instructions=client.instructions or "")
             backend.start(system, case["prompt"], tools)
             for turn in range(opts.max_turns):
                 t0 = time.perf_counter()
-                step = await backend.step()
+                with span("gen_ai.chat", **{"gen_ai.request.model": backend.model, "agent.turn": turn}) as s:
+                    step = await backend.step()
+                    s.set_attribute("gen_ai.usage.input_tokens", step.usage.input_tokens)
+                    s.set_attribute("gen_ai.usage.output_tokens", step.usage.output_tokens)
+                    s.set_attribute("gen_ai.response.finish_reason", step.stop_reason)
                 usage.add(step.usage)
                 turns.append({"turn": turn, "stop_reason": step.stop_reason, "text": step.text,
                               "tool_calls": [{"name": c.name, "arguments": c.arguments} for c in step.tool_calls],
@@ -156,12 +173,17 @@ async def run_episode(case: dict[str, Any], backend: Backend, opts: HarnessOptio
                         rec["error_kind"] = "parse"
                     else:
                         try:
-                            r = await client.call_tool(c.name, c.arguments)
+                            with span("agent.tool_call", **{"mcp.tool.name": c.name, "agent.turn": turn}) as ts:
+                                r = await client.call_tool(c.name, c.arguments)
+                                ts.set_attribute("mcp.tool.is_error", bool(r.is_error))
                             is_error = bool(r.is_error)
-                            if r.structured_content is not None and opts.result_format == "json":
+                            raw_text = "\n".join(getattr(b, "text", "") for b in r.content)
+                            if is_error or r.structured_content is None:
+                                text = raw_text
+                            elif opts.result_format == "json":
                                 text = json.dumps(r.structured_content)
                             else:
-                                text = "\n".join(getattr(b, "text", "") for b in r.content)
+                                text = render_text(c.name, r.structured_content, raw_text)
                             if is_error:
                                 rec["error_kind"] = classify_error(text)
                             rec["result"] = r.structured_content if not is_error else None

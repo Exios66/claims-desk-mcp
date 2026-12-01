@@ -12,7 +12,7 @@
 #
 # Usage: ci/run.sh [options]
 #   --python "3.11 3.12 3.13"   versions to test (default: every python3.11+ found on PATH)
-#   --stages "lint schemas test cases data"   stages to run (default: all five)
+#   --stages "lint schemas test cases demo data oauth"   stages to run (default: all seven)
 #   --source commit|worktree    commit = git archive HEAD (default); worktree = include uncommitted files
 #   --fast                      current python3 only, worktree source, skip the data stage
 #   --container                 run each job in python:<ver>-slim (needs docker or podman)
@@ -25,7 +25,9 @@
 #   schemas  tool contract: valid JSON Schema 2020-12, matches ci/tool_schemas.json
 #   test     pytest, JUnit XML report
 #   cases    eval cases regenerate identically and verify against live tool output
+#   demo     rehearse the demo steps against the server (no model)
 #   data     rebuild data/claims.db from the committed staging CSVs and compare contents
+#   oauth    end-to-end OAuth checks against a local Keycloak; reported as "skip" when none is running
 #
 # Exit status is non-zero if any job failed.
 
@@ -33,7 +35,7 @@ set -u
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 PYTHONS=""
-STAGES="lint schemas test cases data"
+STAGES="lint schemas test cases demo data oauth"
 SOURCE="commit"
 CONTAINER=0
 ENGINE=""
@@ -47,7 +49,7 @@ while [ $# -gt 0 ]; do
     --python) PYTHONS="$2"; shift 2 ;;
     --stages) STAGES="$2"; shift 2 ;;
     --source) SOURCE="$2"; shift 2 ;;
-    --fast) PYTHONS="current"; SOURCE="worktree"; STAGES="lint schemas test cases"; shift ;;
+    --fast) PYTHONS="current"; SOURCE="worktree"; STAGES="lint schemas test cases demo"; shift ;;
     --container) CONTAINER=1; shift ;;
     --engine) ENGINE="$2"; shift 2 ;;
     --keep) KEEP=1; shift ;;
@@ -59,7 +61,7 @@ done
 
 case "$SOURCE" in commit|worktree) ;; *) echo "ci: --source must be commit or worktree" >&2; exit 2 ;; esac
 for s in $STAGES; do
-  case "$s" in lint|schemas|test|cases|data) ;; *) echo "ci: unknown stage $s" >&2; exit 2 ;; esac
+  case "$s" in lint|schemas|test|cases|demo|data|oauth) ;; *) echo "ci: unknown stage $s" >&2; exit 2 ;; esac
 done
 
 RUN_ID=$(date -u +%Y%m%dT%H%M%SZ)
@@ -137,6 +139,8 @@ run_stage() {  # run_stage <name> <logfile> <cmd...>
   else
     rc=$?; status="FAIL"
   fi
+  # Exit 2 from an optional stage means its prerequisite (e.g. Keycloak) isn't there: skip, don't fail.
+  if [ "$rc" = 2 ] && [ "$name" = "oauth" ]; then rc=0; status="skip"; fi
   secs=$(( $(date +%s) - start ))
   say "  $(printf '%-8s %-5s %4ss' "$name" "$status" "$secs")  $log"
   if [ "$rc" != 0 ]; then
@@ -162,8 +166,8 @@ run_job() {  # run_job <python version>
   src="$job/src"
   venv="$job/venv"
   vpy="$venv/bin/python"
-  extras="dev,eval"
-  case " $STAGES " in *" data "*) extras="dev,eval,data" ;; esac
+  extras="dev,eval,report"
+  case " $STAGES " in *" data "*) extras="dev,eval,report,data" ;; esac
 
   run_stage setup "$logs/setup.log" clean_env "$job/home" sh -c \
     "cd '$src' && '$py' -m venv '$venv' && '$vpy' -m pip install -q --upgrade pip \
@@ -171,11 +175,13 @@ run_job() {  # run_job <python version>
 
   for stage in $STAGES; do
     case "$stage" in
-      lint)    cmd="'$vpy' -m ruff check src tests data ci agent evals deploy" ;;
+      lint)    cmd="'$vpy' -m ruff check src tests data ci agent evals deploy docs scripts" ;;
       schemas) cmd="'$vpy' ci/check_schemas.py" ;;
       test)    cmd="'$vpy' -m pytest -p no:cacheprovider --junitxml='$logs/junit.xml'" ;;
       cases)   cmd="'$vpy' ci/check_cases.py" ;;
+      demo)    cmd="'$vpy' scripts/demo_rehearsal.py" ;;
       data)    cmd="'$vpy' ci/check_data.py" ;;
+      oauth)   cmd="'$vpy' ci/check_oauth.py" ;;
     esac
     run_stage "$stage" "$logs/$stage.log" clean_env "$job/home" sh -c "cd '$src' && $cmd" || return 1
   done

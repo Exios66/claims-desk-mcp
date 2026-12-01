@@ -22,6 +22,7 @@ class Settings:
     max_argument_bytes: int = 8_192
     descriptions: str = "full"          # "full" or "terse" (experiment 2)
     confirmation_ttl_seconds: float = 300.0
+    decoys: bool = False                # add 17 decoy tools (experiment 3)
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -35,6 +36,7 @@ class Settings:
             rate_limit_per_minute=int(os.environ.get("CLAIMS_RATE_LIMIT_PER_MIN", "120")),
             max_argument_bytes=int(os.environ.get("CLAIMS_MAX_ARG_BYTES", "8192")),
             descriptions=os.environ.get("CLAIMS_DESCRIPTIONS", "full"),
+            decoys=os.environ.get("CLAIMS_DECOYS", "") in ("1", "true", "yes"),
         )
 
 

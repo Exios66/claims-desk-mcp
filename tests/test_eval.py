@@ -204,3 +204,45 @@ async def test_anthropic_backend_request_shape():
     # The assistant turn, thinking block included, is replayed unchanged; results come back in one user turn.
     assert second["messages"][1]["content"][0]["type"] == "thinking"
     assert second["messages"][2]["content"][0]["type"] == "tool_result"
+
+
+async def test_decoys_add_seventeen_read_only_tools(tmp_path):
+    import shutil
+
+    from jsonschema.validators import Draft202012Validator
+    from mcp import Client
+
+    from claims_mcp.auth.roles import Principal
+    from claims_mcp.config import Settings, packaged_db
+    from claims_mcp.server import create_server, fixed_principal
+    from claims_mcp.tools.decoys import DECOY_NAMES
+
+    db = tmp_path / "c.db"
+    shutil.copyfile(packaged_db(), db)
+    for role, user, n in (("viewer", "v", 6 + 17), ("supervisor", "SUP-01", 8 + 17)):
+        server = create_server(Settings(db_path=db, audit_path=tmp_path / "a.jsonl", decoys=True),
+                               fixed_principal(Principal(user, role)))
+        async with Client(server) as c:
+            tools = (await c.list_tools()).tools
+            names = [t.name for t in tools]
+            assert len(names) == n and names == sorted(names)
+            for t in tools:
+                Draft202012Validator.check_schema(t.input_schema)
+                if t.name in DECOY_NAMES:
+                    assert t.annotations.read_only_hint and "Example:" in t.description
+            r = await c.call_tool("get_weather_events", {"zip": "55117", "on_date": "2026-10-18"})
+            assert not r.is_error and r.structured_content["zip"] == "55117"
+
+
+@pytest.mark.parametrize("slice_", ["single_lookup", "multi_step", "confirmation", "permission"])
+async def test_text_results_render_and_oracle_still_passes(slice_):
+    case = first(slice_, lambda c: bool(c["oracle_calls"]))
+    ep = await run_episode(case, OracleBackend(case), HarnessOptions(result_format="text"))
+    g = grade_episode(case, ep)
+    assert g["task_success"], g
+    from agent.render import RENDERERS, render_text
+
+    for c in ep["calls"]:
+        if c.get("result") and c["name"] in RENDERERS:
+            text = render_text(c["name"], c["result"], "")
+            assert text and "{" not in text[:1]

@@ -1,0 +1,210 @@
+{
+  "realm": "claims-desk",
+  "enabled": true,
+  "displayName": "Tamarack Shoals Mutual claims desk (local dev)",
+  "accessTokenLifespan": 300,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "claims-viewer",
+        "description": "Read claims-desk data"
+      },
+      {
+        "name": "claims-adjuster",
+        "description": "Adjuster: add notes on own queue",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "claims-viewer"
+          ]
+        }
+      },
+      {
+        "name": "claims-supervisor",
+        "description": "Supervisor: change claim status",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "claims-adjuster"
+          ]
+        }
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "claims.read",
+      "description": "Read policies and claims",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Read policies and claims"
+      }
+    },
+    {
+      "name": "claims.write",
+      "description": "Add notes to claims",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Add notes to claims"
+      }
+    },
+    {
+      "name": "claims.admin",
+      "description": "Change claim status",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "true",
+        "consent.screen.text": "Change claim status"
+      }
+    },
+    {
+      "name": "claims-desk-identity",
+      "description": "Audience, subject, username and realm roles for the claims desk",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "http://localhost:8000/mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "claims-desk-cli",
+      "name": "Claims desk local client",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "fullScopeAllowed": true,
+      "defaultClientScopes": [
+        "claims-desk-identity"
+      ],
+      "optionalClientScopes": [
+        "claims.read",
+        "claims.write",
+        "claims.admin"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "viewer-1",
+      "enabled": true,
+      "email": "viewer-1@example.test",
+      "emailVerified": true,
+      "firstName": "Vera",
+      "lastName": "Viewer",
+      "realmRoles": [
+        "claims-viewer"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "viewer-1-dev-only",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "adj-05",
+      "enabled": true,
+      "email": "adj-05@example.test",
+      "emailVerified": true,
+      "firstName": "Ada",
+      "lastName": "Adjuster",
+      "realmRoles": [
+        "claims-adjuster"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "adj-05-dev-only",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "sup-01",
+      "enabled": true,
+      "email": "sup-01@example.test",
+      "emailVerified": true,
+      "firstName": "Sam",
+      "lastName": "Supervisor",
+      "realmRoles": [
+        "claims-supervisor"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "sup-01-dev-only",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
