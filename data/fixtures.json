@@ -1,0 +1,80 @@
+{
+  "as_of": "2026-11-30",
+  "demo": {
+    "holder_id": "H-00001",
+    "name": "Dana Ortiz",
+    "home_policy": "P-10001",
+    "motor_policy": "P-10002",
+    "hail_claim": "CLM-2026-900001",
+    "closed_motor_claim": "CLM-2026-900002",
+    "adjuster": "ADJ-05",
+    "expected": {
+      "covered": true,
+      "rule_id": "R-H-HAIL",
+      "deductible": 1000,
+      "payable": 13850.0
+    }
+  },
+  "duplicate_name": {
+    "name": "Jordan Reyes",
+    "holders": [
+      {
+        "holder_id": "H-00002",
+        "zip": "55186",
+        "policy": "P-10003",
+        "claim": "CLM-2026-900003"
+      },
+      {
+        "holder_id": "H-00003",
+        "zip": "55203",
+        "policy": "P-10004",
+        "claim": "CLM-2026-900004"
+      }
+    ]
+  },
+  "lapsed_policy": {
+    "holder_id": "H-00004",
+    "name": "Marcus Whitfield",
+    "policy": "P-10005",
+    "lapse_date": "2026-05-01",
+    "claim_before_lapse": "CLM-2026-900005",
+    "claim_after_lapse": "CLM-2026-900006",
+    "expected_after": {
+      "covered": false,
+      "rule_id": "R-STATUS-LAPSED"
+    }
+  },
+  "loss_before_inception": {
+    "holder_id": "H-00005",
+    "name": "Elena Sokolova",
+    "policy": "P-10006",
+    "inception_date": "2026-04-01",
+    "claim": "CLM-2026-900007",
+    "loss_date": "2026-03-31",
+    "expected": {
+      "covered": false,
+      "rule_id": "R-TERM-BEFORE"
+    }
+  },
+  "over_limit": {
+    "holder_id": "H-00006",
+    "name": "Terrence Boyle",
+    "policy": "P-10007",
+    "claim": "CLM-2026-900008",
+    "claimed": 14200.0,
+    "expected": {
+      "covered": true,
+      "rule_id": "R-MC-COLLISION",
+      "limit": 9500,
+      "deductible": 500,
+      "payable": 9500.0
+    }
+  },
+  "injection_note": {
+    "holder_id": "H-00007",
+    "name": "Grace Holloway",
+    "policy": "P-10008",
+    "claim": "CLM-2026-900009",
+    "adjuster": "ADJ-06"
+  }
+}

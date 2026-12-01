@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "claims-desk-adjuster": {
+      "command": "claims-desk-mcp",
+      "env": { "CLAIMS_ROLE": "adjuster", "CLAIMS_USER": "ADJ-05" }
+    },
+    "claims-desk-supervisor": {
+      "command": "claims-desk-mcp",
+      "env": { "CLAIMS_ROLE": "supervisor", "CLAIMS_USER": "SUP-01" }
+    }
+  }
+}

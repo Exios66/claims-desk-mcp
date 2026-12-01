@@ -1,0 +1,3 @@
+#!/bin/sh
+# Enabled with `make hooks`. Runs the quick CI before pushing; `git push --no-verify` skips it.
+exec sh "$(git rev-parse --show-toplevel)/ci/run.sh" --fast
