@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
@@ -166,3 +167,52 @@ def test_report_names_and_colours_openrouter_models():
     titles = report.section_titles(runs)
     assert "All 200 cases, three runs per case" in titles["success-by-model"][1]
     assert "GPU" not in titles["cost-vs-success"][1]
+
+
+def _run_args(tmp_path, backend_name: str, *, limit: int, max_cost: float) -> SimpleNamespace:
+    return SimpleNamespace(
+        backend=backend_name, model="unpriced/model", base_url="http://localhost:8000/v1", provider=None,
+        split="dev", runs=1, concurrency=1, effort="", strict=False, descriptions="full", result_format="json",
+        max_turns=3, decoys=False, cases=None, slice="no_tool", limit=limit, tag="", out=str(tmp_path / "run"),
+        max_cost=max_cost)
+
+
+def _patch_backend(monkeypatch, cost: float | None) -> None:
+    import evals.run as run_mod
+
+    def make(args, case):
+        base = OPENROUTER_BASE_URL if args.backend == "openrouter" else args.base_url
+        return OpenAICompatBackend(args.model, base_url=base, client=FakeClient([response("Done.", cost=cost)]))
+
+    monkeypatch.setattr(run_mod, "make_backend", make)
+
+
+def _episodes(tmp_path) -> int:
+    return len((tmp_path / "run" / "episodes.jsonl").read_text().splitlines())
+
+
+# asyncio re-raises SystemExit from a task straight out of the loop, so these drive main_async with asyncio.run.
+def test_self_hosted_runs_ignore_unknown_token_cost(tmp_path, monkeypatch):
+    from evals.run import main_async
+
+    _patch_backend(monkeypatch, cost=None)
+    asyncio.run(main_async(_run_args(tmp_path, "openai", limit=3, max_cost=1.0)))  # GPU-billed: no token price expected
+    assert _episodes(tmp_path) == 3
+
+
+def test_openrouter_run_stops_on_unknown_cost(tmp_path, monkeypatch):
+    from evals.run import main_async
+
+    _patch_backend(monkeypatch, cost=None)
+    with pytest.raises(SystemExit, match="no cost known"):
+        asyncio.run(main_async(_run_args(tmp_path, "openrouter", limit=3, max_cost=1.0)))
+    assert _episodes(tmp_path) == 1
+
+
+def test_cap_stops_new_episodes(tmp_path, monkeypatch):
+    from evals.run import main_async
+
+    _patch_backend(monkeypatch, cost=0.01)
+    with pytest.raises(SystemExit, match="over --max-cost"):
+        asyncio.run(main_async(_run_args(tmp_path, "openrouter", limit=5, max_cost=0.015)))
+    assert _episodes(tmp_path) == 2

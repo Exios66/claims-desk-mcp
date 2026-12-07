@@ -126,12 +126,20 @@ async def main_async(args: argparse.Namespace) -> Path:
     total = len(cases) * args.runs
     t0 = time.perf_counter()
     spent = 0.0
+    stopped = False
+    # Token-priced backends must know each episode's cost for --max-cost to hold. A self-hosted endpoint
+    # (--backend openai, e.g. vLLM on Modal) bills GPU time, not tokens, so its unknown token cost is expected.
+    token_priced = args.backend in ("anthropic", "openrouter")
     episodes_path = out / "episodes.jsonl"
     episodes_path.write_text("")
 
     async def one(case: dict, run: int) -> None:
-        nonlocal done, spent
+        nonlocal done, spent, stopped
         async with sem:
+            # Episodes check the cap before they start, so once it is hit only those already in flight
+            # (at most --concurrency) can still add to the bill.
+            if stopped:
+                return
             ep = await run_episode(case, make_backend(args, case), opts)
         ep["run"] = run
         u = ep["usage"]
@@ -140,11 +148,13 @@ async def main_async(args: argparse.Namespace) -> Path:
             with episodes_path.open("a") as f:
                 f.write(json.dumps(ep, default=str) + "\n")
             done += 1
-            if ep["cost_usd"] is None and args.max_cost:
+            if ep["cost_usd"] is None and args.max_cost and token_priced:
+                stopped = True
                 raise SystemExit(f"stopping: no cost known for {model} on case {case['id']}, so --max-cost can't "
                                  "be enforced (add it to agent/prices.py or use a provider that reports cost)")
             spent += ep["cost_usd"] or 0.0
             if args.max_cost and spent > args.max_cost:
+                stopped = True
                 raise SystemExit(f"stopping: spent ${spent:.2f}, over --max-cost ${args.max_cost:.2f}")
             if done % 10 == 0 or done == total:
                 print(f"  {done}/{total} episodes, ${spent:.4f}, {time.perf_counter() - t0:.0f}s", flush=True)
