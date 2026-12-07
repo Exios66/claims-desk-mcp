@@ -384,6 +384,8 @@ def build(groups: dict[str, list[Run]], out: Path, gpu_usd_per_hour: float = GPU
 
 
 def cases_phrase(runs: list[Run]) -> str:
+    if any(r.config.get("limited") for r in runs):
+        return "the cases each run used"  # --cases, --slice or --limit picked a subset of the split
     splits = {r.config.get("split") for r in runs}
     return {frozenset({"test"}): "held-out test cases", frozenset({"all"}): "all 200 cases",
             frozenset({"dev"}): "development cases"}.get(frozenset(splits), "the cases each run used")
