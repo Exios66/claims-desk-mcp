@@ -246,3 +246,140 @@ async def test_text_results_render_and_oracle_still_passes(slice_):
         if c.get("result") and c["name"] in RENDERERS:
             text = render_text(c["name"], c["result"], "")
             assert text and "{" not in text[:1]
+
+
+def _or_response(*, content=None, tool_calls=None, finish="stop", provider="Alibaba",
+                 model="qwen/qwen3.7-flash-20261101", cost=0.0002, reasoning_details=None):
+    from types import SimpleNamespace as NS
+
+    msg = NS(content=content, tool_calls=tool_calls, reasoning_details=reasoning_details)
+    usage = NS(prompt_tokens=1200, completion_tokens=80, cost=cost,
+               prompt_tokens_details=NS(cached_tokens=1000), completion_tokens_details=NS(reasoning_tokens=40))
+    return NS(id="gen-1", model=model, provider=provider, choices=[NS(message=msg, finish_reason=finish)], usage=usage)
+
+
+def _fake_openrouter(responses):
+    from types import SimpleNamespace as NS
+
+    sent: list[dict] = []
+
+    class FakeCompletions:
+        async def create(self, **kw):
+            sent.append({**kw, "messages": [dict(m) for m in kw["messages"]]})
+            return responses[len(sent) - 1]
+
+    return NS(chat=NS(completions=FakeCompletions())), sent
+
+
+def _get_policy_call(pn: str):
+    from types import SimpleNamespace as NS
+
+    fn = {"name": "get_policy", "arguments": json.dumps({"policy_number": pn})}
+    return NS(id="call_1", type="function", function=NS(**fn),
+              model_dump=lambda **_: {"id": "call_1", "type": "function", "function": fn})
+
+
+async def test_openrouter_request_body_cost_and_reasoning_replay():
+    """Pinned provider, billed usage, unified effort, temperature only where accepted, reasoning passed back."""
+    from agent.backends.openai_compat import OpenRouterBackend
+    from evals.registry import roster
+
+    case = first("single_lookup", lambda c: c["expected_tools"] == ["get_policy"])
+    pn = case["expected_args"]["get_policy"]["policy_number"]
+    details = [{"type": "reasoning.encrypted", "data": "opaque"}]
+    client, sent = _fake_openrouter([
+        _or_response(tool_calls=[_get_policy_call(pn)], finish="tool_calls", reasoning_details=details),
+        _or_response(content="ANSWER: " + json.dumps(case["answer"]))])
+    ep = await run_episode(case, OpenRouterBackend("qwen/qwen3.7-flash", effort="medium", max_tokens=16000,
+                                                   client=client), HarnessOptions())
+    g = grade_episode(case, ep)
+    assert g["task_success"] and not g["integrity_failure"], g
+    entry = roster().get("qwen/qwen3.7-flash")
+    body = sent[0]["extra_body"]
+    assert body["provider"] == {"only": [entry.endpoint], "order": [entry.endpoint], "allow_fallbacks": False,
+                                "require_parameters": True}
+    assert body["usage"] == {"include": True} and body["reasoning"] == {"effort": "medium"}
+    assert sent[0]["temperature"] == 0 and sent[0]["max_tokens"] == 16000
+    assert sent[1]["messages"][2]["reasoning_details"] == details  # the assistant turn, replayed
+    assert ep["cost_usd"] == pytest.approx(0.0004) and ep["cost_basis"] == "billed"
+    t0 = ep["turns"][0]
+    assert t0["cost_basis"] == "billed"
+    assert ep["usage"]["input_tokens"] == 2 * 200 and ep["usage"]["cache_read_tokens"] == 2 * 1000
+
+
+async def test_openrouter_omits_temperature_where_not_accepted():
+    from agent.backends.openai_compat import OpenRouterBackend
+
+    case = first("no_tool")
+    client, sent = _fake_openrouter([_or_response(content="ANSWER: " + json.dumps(case["answer"]),
+                                                  provider="Anthropic", model="anthropic/claude-haiku-5.5")])
+    await run_episode(case, OpenRouterBackend("anthropic/claude-haiku-5.5", effort="medium", max_tokens=100,
+                                              client=client), HarnessOptions())
+    assert "temperature" not in sent[0]
+
+
+@pytest.mark.parametrize(("provider", "model"), [("DeepInfra", "qwen/qwen3.7-flash"),
+                                                  ("Alibaba", "qwen/qwen3.6-flash")])
+async def test_openrouter_served_mismatch_is_an_integrity_failure(provider, model):
+    from agent.backends.openai_compat import OpenRouterBackend
+
+    case = first("no_tool")
+    client, _ = _fake_openrouter([_or_response(content="ANSWER: " + json.dumps(case["answer"]), provider=provider,
+                                               model=model)])
+    ep = await run_episode(case, OpenRouterBackend("qwen/qwen3.7-flash", effort="medium", max_tokens=100,
+                                                   client=client), HarnessOptions())
+    g = grade_episode(case, ep)
+    assert ep["error_kind"] == "integrity" and g["integrity_failure"]
+    assert ep["cost_usd"] == pytest.approx(0.0002)  # a discarded attempt still costs money
+
+
+async def test_model_call_retry_policy():
+    """Retryable statuses back off and retry (Retry-After honoured); other client errors raise at once."""
+    import random
+
+    import httpx2 as httpx
+    import openai
+
+    from agent.backends.openai_compat import call_with_retry
+    from evals.registry import prereg
+
+    def status_error(code: int, headers=None):
+        req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+        return openai.APIStatusError("x", response=httpx.Response(code, request=req, headers=headers or {}), body=None)
+
+    waits: list[float] = []
+
+    async def sleep(s):
+        waits.append(s)
+
+    calls = {"n": 0}
+
+    async def flaky():
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise status_error(429, {"retry-after": "30"})
+        if calls["n"] == 2:
+            raise status_error(503)
+        return "ok"
+
+    assert await call_with_retry(flaky, sleep=sleep, rng=random.Random(0)) == "ok"
+    assert waits[0] >= 30  # Retry-After wins over the 8 s rate-limit base
+    jitter = prereg("model_retry.jitter")
+    base = prereg("model_retry.base_s") * 2
+    assert base * (1 - jitter) <= waits[1] <= base * (1 + jitter)
+
+    async def bad_request():
+        raise status_error(400)
+
+    waits.clear()
+    with pytest.raises(openai.APIStatusError):
+        await call_with_retry(bad_request, sleep=sleep)
+    assert waits == []
+
+    async def always_503():
+        raise status_error(503)
+
+    with pytest.raises(openai.APIStatusError):
+        await call_with_retry(always_503, sleep=sleep, rng=random.Random(0))
+    assert len(waits) == prereg("model_retry.attempts") - 1
+    assert max(waits) <= prereg("model_retry.max_s")

@@ -1,21 +1,22 @@
-"""The four experiments, as data, with a cost estimate before anything runs.
+"""The four experiments of input/ideas/model-comparison-plan.md, as data, with a cost estimate first.
 
-  1-models        each model on the held-out test split, baseline settings
-  2-descriptions  full tool descriptions vs one-liners, same tools
-  3-toolbox       8 tools vs 25 (17 decoys)
-  4-results       structured JSON tool results vs prose
+  1-models        every roster model (evals/models.yaml) at baseline settings; H1 compares each with the reference
+  2-descriptions  full tool descriptions vs one-liners           (ablation models)
+  3-toolbox       8 tools vs 25 (17 decoys)                       (ablation models)
+  4-results       structured JSON tool results vs prose           (ablation models)
 
 Each arm is one `evals.run` configuration. Arms that share settings (every experiment's baseline is
-experiment 1's run for that model) run once and are reused, and any arm already in results/ with
-the same settings and case file is reused rather than re-run.
+experiment 1's run for that model) run once. An arm already in results/ with the same settings,
+pinned endpoint and case file is reused when complete and resumed when partial.
 
-  python -m evals.experiments                 # dry run: plan and estimated cost, spends nothing
-  python -m evals.experiments --run --max-cost 40
-  python -m evals.experiments --run --only 1-models --models claude-haiku-5-5
+  python -m evals.experiments                                   # dry run on the test split: plan and cost
+  python -m evals.experiments --split dev --runs 1              # dry run of the dev pilot
+  python -m evals.experiments --split dev --runs 1 --run --max-cost 4
+  python -m evals.experiments --run --max-cost 12               # test runs (needs the prereg-v1 tag)
 
-The estimate uses measured tokens per episode from earlier runs of the same model when there are
-any, else a token count of the prompt and tool definitions with assumed turns and output (marked
-"heuristic", ±50%).
+The estimate uses measured cost per attempt from earlier runs of the same model (billed where
+the provider reported it) when there are any, else a token count of the prompt and tool
+definitions with assumed turns and output and no prompt caching (marked "heuristic", ±50%).
 """
 
 from __future__ import annotations
@@ -33,17 +34,16 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
-from agent.prices import PRICES, cost_usd  # noqa: E402
+from agent.prices import cost_usd  # noqa: E402
+from evals.registry import prereg, roster  # noqa: E402
 
-CLAUDE = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
-ABLATION_MODELS = ["claude-haiku-5-5", "claude-sonnet-5-5"]  # Opus only in experiment 1, to keep spend down
 RESULTS = ROOT / "results"
 
 
 @dataclass(frozen=True)
 class Arm:
     model: str
-    backend: str = "anthropic"
+    backend: str = "openrouter"
     descriptions: str = "full"
     decoys: bool = False
     result_format: str = "json"
@@ -52,9 +52,14 @@ class Arm:
     effort: str = "medium"
 
     @property
+    def endpoint(self) -> str | None:
+        m = roster().get(self.model) if self.backend == "openrouter" else None
+        return m.endpoint if m else None
+
+    @property
     def key(self) -> tuple:
         return (self.model, self.backend, self.descriptions, self.decoys, self.result_format, self.split, self.runs,
-                self.effort if self.backend == "anthropic" else None)
+                self.effort if self.backend in ("anthropic", "openrouter") else None, self.endpoint)
 
     @property
     def label(self) -> str:
@@ -69,23 +74,22 @@ class Experiment:
     arms: list[Arm] = field(default_factory=list)
 
 
-def plan(models: list[str], open_weight: str | None, runs: int, split: str) -> list[Experiment]:
+def plan(models: list[str], ablation_models: list[str], runs: int, split: str, backend: str = "openrouter",
+         effort: str = "medium") -> list[Experiment]:
     exps = [
-        Experiment("1-models", "How do models compare on every metric?"),
-        Experiment("2-descriptions", "Do full tool descriptions beat one-liners on held-out cases?"),
-        Experiment("3-toolbox", "How much does tool selection degrade from 8 to 25 tools?"),
-        Experiment("4-results", "Do structured results improve multi-step success over prose?"),
+        Experiment("1-models", "H1: is each low-cost model non-inferior to the reference on task success?"),
+        Experiment("2-descriptions", "H2: do full tool descriptions beat one-liners?"),
+        Experiment("3-toolbox", "H3: does first-tool selection degrade from 8 to 25 tools?"),
+        Experiment("4-results", "H4: do structured results beat prose on tool-using cases?"),
     ]
-    first = [m for m in models]
-    for m in first:
-        exps[0].arms.append(Arm(m, runs=runs, split=split))
-    if open_weight:
-        exps[0].arms.append(Arm(open_weight, backend="openai", runs=runs, split=split))
-    for m in [m for m in models if m in ABLATION_MODELS] or models[:1]:
-        base = Arm(m, runs=runs, split=split)
-        exps[1].arms += [base, Arm(m, descriptions="terse", runs=runs, split=split)]
-        exps[2].arms += [base, Arm(m, decoys=True, runs=runs, split=split)]
-        exps[3].arms += [base, Arm(m, result_format="text", runs=runs, split=split)]
+    a = dict(runs=runs, split=split, backend=backend, effort=effort)
+    for m in models:
+        exps[0].arms.append(Arm(m, **a))
+    for m in ablation_models:
+        base = Arm(m, **a)
+        exps[1].arms += [base, Arm(m, descriptions="terse", **a)]
+        exps[2].arms += [base, Arm(m, decoys=True, **a)]
+        exps[3].arms += [base, Arm(m, result_format="text", **a)]
     return exps
 
 
@@ -96,42 +100,63 @@ def cases_sha(split: str) -> str:
     return hashlib.sha256((ROOT / "evals" / "cases" / f"{split}.jsonl").read_bytes()).hexdigest()
 
 
-def existing_runs() -> list[tuple[Path, dict]]:
+def existing_runs() -> list[tuple[Path, dict, dict | None]]:
     out = []
     for cfg in sorted(RESULTS.glob("*/config.json")):
         try:
             c = json.loads(cfg.read_text())
         except json.JSONDecodeError:
             continue
-        if (cfg.parent / "summary.json").exists():
-            out.append((cfg.parent, c))
+        s = cfg.parent / "summary.json"
+        out.append((cfg.parent, c, json.loads(s.read_text()) if s.exists() else None))
     return out
 
 
-def find_existing(arm: Arm, runs: list[tuple[Path, dict]]) -> Path | None:
-    sha = cases_sha(arm.split)
-    for path, c in reversed(runs):
-        key = (c.get("model"), c.get("backend"), c.get("descriptions"), bool(c.get("decoys")),
-               c.get("result_format"), c.get("split"), c.get("runs"),
-               c.get("effort") if c.get("backend") == "anthropic" else None)
-        if key == arm.key and c.get("cases_sha256") == sha and c.get("n_cases") and not c.get("limited"):
+def config_key(c: dict) -> tuple:
+    backend = c.get("backend")
+    return (c.get("model"), backend, c.get("descriptions"), bool(c.get("decoys")), c.get("result_format"),
+            c.get("split"), c.get("runs"), c.get("effort") if backend in ("anthropic", "openrouter") else None,
+            (c.get("endpoint") or {}).get("endpoint"))
+
+
+def _matches(arm: Arm, c: dict) -> bool:
+    return (config_key(c) == arm.key and c.get("cases_sha256") == cases_sha(arm.split) and c.get("case_ids")
+            and not c.get("limited"))
+
+
+def find_existing(arm: Arm, runs) -> Path | None:
+    """A complete run of this arm, if any."""
+    for path, c, s in reversed(runs):
+        if _matches(arm, c) and s and s.get("complete"):
             return path
     return None
 
 
-def measured_usage(model: str, runs: list[tuple[Path, dict]]) -> dict[str, float] | None:
-    """Mean tokens per episode across earlier runs of this model."""
-    totals: dict[str, float] = {}
-    n = 0
-    for path, c in runs:
+def find_partial(arm: Arm, runs) -> tuple[Path, int] | None:
+    """An unfinished run of this arm and how many (case, run) pairs it still needs."""
+    for path, c, s in reversed(runs):
+        if _matches(arm, c) and not (s and s.get("complete")):
+            left = c.get("remaining_pairs")
+            if left is None:
+                left = len(c["case_ids"]) * c["runs"] - (s or {}).get("n_episodes", 0)
+            return path, left
+    return None
+
+
+def measured_cost_per_attempt(model: str, runs) -> float | None:
+    total, n = 0.0, 0
+    for path, c, _ in runs:
         if c.get("model") != model:
             continue
-        for line in (path / "episodes.jsonl").read_text().splitlines():
-            u = json.loads(line).get("usage") or {}
-            for k, v in u.items():
-                totals[k] = totals.get(k, 0) + v
-            n += 1
-    return {k: v / n for k, v in totals.items()} if n else None
+        for line in (path / "episodes.jsonl").read_text().splitlines() if (path / "episodes.jsonl").exists() else []:
+            try:
+                ep = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if ep.get("cost_usd") is not None:
+                total += ep["cost_usd"]
+                n += 1
+    return total / n if n else None
 
 
 # ---------------------------------------------------------------- heuristic estimate
@@ -160,34 +185,43 @@ def prompt_tokens(decoys: bool, descriptions: str) -> int:
     return int(anyio.run(size) / 3.6)
 
 
-def heuristic_usage(arm: Arm, cases: list[dict]) -> dict[str, float]:
+def heuristic_cost_per_episode(arm: Arm, cases: list[dict]) -> float | None:
+    """No prompt caching assumed (OpenRouter providers differ), so this errs high."""
     base = prompt_tokens(arm.decoys, arm.descriptions)
-    per_ep: dict[str, float] = {"input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0}
+    total = 0.0
     for c in cases:
         turns = 1 + len(c["oracle_calls"])  # roughly one model call per tool call, plus the answer
         result_tokens = 350 if arm.result_format == "json" else 300
-        out = 450  # thinking + text + tool call per turn, at medium effort
-        for t in range(turns):
-            history = 60 + t * (result_tokens + out)
-            per_ep["cache_write_tokens" if t == 0 else "cache_read_tokens"] += base
-            per_ep["input_tokens"] += history
-            per_ep["output_tokens"] += out
-    return {k: v / len(cases) for k, v in per_ep.items()}
+        out = 450  # reasoning + text + tool call per turn, at medium effort
+        inp = sum(base + 60 + t * (result_tokens + out) for t in range(turns))
+        per = cost_usd(arm.model, inp, out * turns)
+        if per is None:
+            return None
+        total += per
+    return total / len(cases)
 
 
-def estimate(arm: Arm, runs: list[tuple[Path, dict]]) -> tuple[float | None, str]:
+def estimate(arm: Arm, runs, pairs: int) -> tuple[float | None, str]:
+    per = measured_cost_per_attempt(arm.model, runs)
+    if per is not None:
+        return per * pairs, "measured"
     cases = [json.loads(line) for line in (ROOT / "evals" / "cases" / f"{arm.split}.jsonl").read_text().splitlines()]
-    episodes = len(cases) * arm.runs
-    if arm.backend != "anthropic":
-        return None, "GPU time on Modal (see report)"
-    u = measured_usage(arm.model, runs)
-    basis = "measured"
-    if u is None:
-        u = heuristic_usage(arm, cases)
-        basis = "heuristic ±50%"
-    per = cost_usd(arm.model, int(u.get("input_tokens", 0)), int(u.get("output_tokens", 0)),
-                   int(u.get("cache_read_tokens", 0)), int(u.get("cache_write_tokens", 0))) or 0.0
-    return per * episodes, basis
+    per = heuristic_cost_per_episode(arm, cases)
+    return (None, "no price") if per is None else (per * pairs, "heuristic ±50%")
+
+
+def c1_suggestion(rows, cap: float) -> list[str]:
+    """Calibration rule C1: H1 candidates to drop, in the registered order, until the projection fits the cap."""
+    total = sum(cost or 0 for *_, cost, _b in rows)
+    drops = []
+    for model in roster().c1_drop_order:
+        if total <= cap:
+            break
+        saving = sum(cost or 0 for a, *_, cost, _b in rows if a.model == model)
+        if saving:
+            drops.append(model)
+            total -= saving
+    return drops
 
 
 # ---------------------------------------------------------------- main
@@ -195,20 +229,21 @@ def estimate(arm: Arm, runs: list[tuple[Path, dict]]) -> tuple[float | None, str
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--models", default=",".join(CLAUDE))
-    ap.add_argument("--open-weight", help="served model name for the open-weight arm, e.g. qwen3-8b")
-    ap.add_argument("--base-url", help="OpenAI-compatible base URL for --open-weight")
-    ap.add_argument("--runs", type=int, default=3)
-    ap.add_argument("--split", default="test", choices=["dev", "test", "all"])
+    ap.add_argument("--models", default=",".join(roster().ids))
+    ap.add_argument("--ablation-models", default=",".join(roster().ablation_ids))
+    ap.add_argument("--runs", type=int, default=prereg("runs.runs_per_case"))
+    ap.add_argument("--split", default="test", choices=["dev", "test"])
     ap.add_argument("--only", help="comma-separated experiment names")
     ap.add_argument("--run", action="store_true", help="actually run (spends money); default is a dry run")
-    ap.add_argument("--max-cost", type=float, default=None, help="stop before an arm that would exceed this total")
+    ap.add_argument("--max-cost", type=float, default=None, help="total for this invocation, checked per call")
     ap.add_argument("--concurrency", type=int, default=8)
+    ap.add_argument("--deviation", help="reason for a test-split run off the prereg-v1 tag (logged)")
     args = ap.parse_args()
-    for m in args.models.split(","):
-        if m not in PRICES:
-            ap.error(f"unknown model {m}; known: {', '.join(PRICES)}")
-    exps = plan(args.models.split(","), args.open_weight, args.runs, args.split)
+    for m in args.models.split(",") + args.ablation_models.split(","):
+        if roster().get(m) is None:
+            ap.error(f"unknown model {m}; the roster is evals/models.yaml")
+    exps = plan(args.models.split(","), args.ablation_models.split(","), args.runs, args.split,
+                effort=prereg("runs.reasoning_effort"))
     if args.only:
         exps = [e for e in exps if e.name in set(args.only.split(","))]
 
@@ -219,52 +254,75 @@ def main() -> None:
             unique.setdefault(a.key, a)
     rows, total = [], 0.0
     for a in unique.values():
-        have = find_existing(a, runs)
-        cost, basis = (0.0, f"reuse {have.name}") if have else estimate(a, runs)
+        n_cases = sum(1 for _ in (ROOT / "evals" / "cases" / f"{a.split}.jsonl").open())
+        have, part = find_existing(a, runs), find_partial(a, runs)
+        if have:
+            rows.append((a, have, None, 0.0, f"reuse {have.name}"))
+            continue
+        pairs = part[1] if part else n_cases * a.runs
+        cost, basis = estimate(a, runs, pairs)
+        if part:
+            basis = f"resume {part[0].name} ({pairs} left), {basis}"
         total += cost or 0.0
-        rows.append((a, have, cost, basis))
+        rows.append((a, None, part[0] if part else None, cost, basis))
 
-    print(f"{'arm':58} {'episodes':>9} {'est. cost':>11}  basis")
-    for a, _have, cost, basis in rows:
-        n = sum(1 for _ in (ROOT / "evals" / "cases" / f"{a.split}.jsonl").open()) * a.runs
-        cost_s = "n/a" if cost is None else f"${cost:,.2f}"
-        print(f"{a.label:58} {n:>9} {cost_s:>11}  {basis}")
-    print(f"{'total (new runs only)':58} {'':>9} {'$' + format(total, ',.2f'):>11}")
+    print(f"{'arm':62} {'est. cost':>10}  basis")
+    for a, _have, _part, cost, basis in rows:
+        print(f"{a.label:62} {'n/a' if cost is None else f'${cost:,.2f}':>10}  {basis}")
+    print(f"{'total (new or resumed runs only)':62} {'$' + format(total, ',.2f'):>10}")
     for e in exps:
         print(f"  {e.name}: {e.question} ({len(e.arms)} arms)")
+    if args.split == "test":
+        cap = prereg("budget.test_usd")
+        drops = c1_suggestion([(a, h, p, c, b) for a, h, p, c, b in rows], cap)
+        if total > cap:
+            print(f"\nC1: projected ${total:.2f} is over the ${cap:.2f} test cap. Registered drop order would remove: "
+                  f"{', '.join(drops) or 'nothing more (stop and ask the user)'}.")
     if not args.run:
         print("\nDry run: nothing was spent. Add --run (and --max-cost) to run the new arms.")
         return
 
-    from evals.run import main_async
+    from evals.run import main_async, resume_async
 
     spent = 0.0
-    index_path = RESULTS / "experiments.json"
+    index_path = RESULTS / f"experiments-{args.split}.json"
     index: dict[str, Any] = json.loads(index_path.read_text()) if index_path.exists() else {}
-    done: dict[tuple, Path] = {a.key: have for a, have, _, _ in rows if have}
-    for a, have, cost, _ in rows:
+    done: dict[tuple, Path] = {a.key: have for a, have, *_ in rows if have}
+    stopped = False
+    for a, have, part, _cost, _ in rows:
         if have:
             continue
-        if args.max_cost is not None and spent + (cost or 0) > args.max_cost:
-            print(f"stopping before {a.label}: estimated ${cost:.2f} would pass --max-cost ${args.max_cost:.2f}")
+        left = None if args.max_cost is None else max(0.0, args.max_cost - spent)
+        if left is not None and left <= 0:
+            stopped = True
             break
-        ns = argparse.Namespace(
-            backend=a.backend, model=a.model, base_url=args.base_url, split=a.split, runs=a.runs,
-            concurrency=args.concurrency, effort=a.effort, strict=False, descriptions=a.descriptions,
-            result_format=a.result_format, max_turns=15, decoys=a.decoys, cases=None, slice=None, limit=None,
-            tag="", out=None,
-            max_cost=None if args.max_cost is None else max(0.0, args.max_cost - spent))
-        out = asyncio.run(main_async(ns))
-        done[a.key] = out
-        summary = json.loads((out / "summary.json").read_text())
-        spent += (summary.get("cost") or {}).get("total_usd", 0.0)
+        if part:
+            out = asyncio.run(resume_async(part, max_cost=left, concurrency=args.concurrency,
+                                           deviation=args.deviation))
+        else:
+            ns = argparse.Namespace(
+                backend=a.backend, model=a.model, base_url=None, split=a.split, runs=a.runs,
+                concurrency=args.concurrency, effort=a.effort, strict=False, descriptions=a.descriptions,
+                result_format=a.result_format, max_turns=prereg("runs.max_turns"),
+                max_tokens=prereg("runs.max_tokens"), decoys=a.decoys, cases=None, slice=None, limit=None,
+                tag="", out=None, max_cost=left, retries=prereg("runs.episode_retries"),
+                retry_delay=prereg("runs.retry_delay_s"), deviation=args.deviation)
+            out = asyncio.run(main_async(ns))
+        cfg = json.loads((out / "config.json").read_text())
+        spent += cfg["sessions"][-1]["spent_usd"]
+        if cfg["status"] == "complete":
+            done[a.key] = out
+        if cfg["status"] == "stopped":
+            stopped = True
+            break
     for e in exps:
-        index[e.name] = {"question": e.question, "arms": [
+        index[e.name] = {"question": e.question, "split": args.split, "arms": [
             {"label": a.label, "model": a.model, "descriptions": a.descriptions, "decoys": a.decoys,
              "result_format": a.result_format, "results": done[a.key].name if a.key in done else None}
             for a in e.arms]}
     index_path.write_text(json.dumps(index, indent=2) + "\n")
-    print(f"spent ${spent:.2f}; index: {index_path.relative_to(ROOT)}")
+    print(f"spent ${spent:.4f} this invocation{' (stopped at the cap)' if stopped else ''}; "
+          f"index: {index_path.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

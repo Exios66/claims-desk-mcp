@@ -16,6 +16,14 @@ Per episode:
 Aggregates are means over cases (each case's runs averaged first) with 95% bootstrap
 confidence intervals from resampling cases.
 
+Attempts and integrity (mailroom-dojo: "an error is a zero", integrity failures are excluded):
+an episode that ended in an API or harness exception, a spending-cap stop or a served
+model/provider mismatch is an integrity failure. It says nothing about the model, so it is
+re-attempted and never scored. episodes.jsonl keeps every attempt; grading uses the last
+complete attempt for each (case, run), and cost counts every attempt. Output failures (no
+ANSWER line, bad tool arguments, refusals, max_tokens or max_turns stops) are model
+behaviour and score as failures.
+
 Usage: python -m evals.grade results/<run>   (re-grades episodes.jsonl in place)
 """
 
@@ -76,7 +84,9 @@ def grade_episode(case: dict[str, Any], ep: dict[str, Any]) -> dict[str, Any]:
     names = [c["name"] for c in ep["calls"]]
     expected = case["expected_tools"]
     g: dict[str, Any] = {"case_id": case["id"], "slice": case["slice"], "run": ep.get("run", 0),
-                         "n_calls": len(names), "harness_error": ep.get("error")}
+                         "attempt": ep.get("attempt", 0), "n_calls": len(names), "harness_error": ep.get("error"),
+                         "error_kind": ep.get("error_kind") or (("exception") if ep.get("error") else None),
+                         "integrity_failure": ep.get("error") is not None, "expects_tools": bool(expected)}
 
     # Tool selection.
     if expected:
@@ -187,17 +197,46 @@ def _case_means(grades: list[dict], field: str, filt) -> dict[str, float]:
     return {cid: sum(v) / len(v) for cid, v in per_case.items()}
 
 
-def bootstrap(values: list[float], n: int = 2000, seed: int = 0) -> tuple[float, float, float]:
+def bootstrap(values: list[float], n: int | None = None, seed: int | None = None) -> tuple[float, float, float]:
+    """Mean and percentile-bootstrap CI, resampling cases (the registered n_boot, seed, alpha and
+    mailroom-dojo's percentile positions, as evals/compare.py uses)."""
+    from evals.compare import percentile_indices, resample_means
+    from evals.registry import prereg
+
     if not values:
         return (float("nan"),) * 3  # type: ignore[return-value]
-    mean = sum(values) / len(values)
-    rng = random.Random(seed)
-    k = len(values)
-    samples = sorted(sum(values[rng.randrange(k)] for _ in range(k)) / k for _ in range(n))
-    return mean, samples[int(0.025 * n)], samples[int(0.975 * n) - 1]
+    n = prereg("statistics.n_boot") if n is None else n
+    seed = prereg("statistics.seed") if seed is None else seed
+    samples = sorted(resample_means(values, n, random.Random(seed)))
+    lo, hi = percentile_indices(n, prereg("statistics.alpha"))
+    return sum(values) / len(values), samples[lo], samples[hi]
 
 
-def aggregate(grades: list[dict]) -> dict[str, Any]:
+def replicate_swing(grades: list[dict], field: str = "task_success", filt=None) -> float | None:
+    """The largest |difference in mean case success| between any two runs of one arm (mailroom-dojo noise floor).
+
+    Each pair of runs is compared on the cases complete in both; None with fewer than two runs."""
+    by_run: dict[int, dict[str, float]] = defaultdict(dict)
+    for g in grades:
+        if not g.get("integrity_failure") and g.get(field) is not None and (filt is None or filt(g)):
+            by_run[g.get("run", 0)][g["case_id"]] = float(g[field])
+    runs = sorted(by_run)
+    swings = []
+    for i, a in enumerate(runs):
+        for b in runs[i + 1:]:
+            common = sorted(set(by_run[a]) & set(by_run[b]))
+            if common:
+                swings.append(abs(sum(by_run[a][c] - by_run[b][c] for c in common) / len(common)))
+    return max(swings) if swings else None
+
+
+def aggregate(grades: list[dict], spend: dict[str, float] | None = None,
+              expected_episodes: int | None = None) -> dict[str, Any]:
+    """Metrics over complete episodes. `grades` holds one final attempt per (case, run).
+
+    `spend` is {"total_usd", "discarded_usd"} over every attempt; without it, cost comes from these grades."""
+    integrity = [g for g in grades if g.get("integrity_failure")]
+    grades = [g for g in grades if not g.get("integrity_failure")]
     out: dict[str, Any] = {"n_episodes": len(grades), "n_cases": len({g["case_id"] for g in grades}), "metrics": {}}
     for name, (field, filt) in METRICS.items():
         vals = list(_case_means(grades, field, filt).values())
@@ -219,10 +258,13 @@ def aggregate(grades: list[dict]) -> dict[str, Any]:
         by_slice[s] = {"task_success": mean, "ci95": [lo, hi], "n_cases": len({g["case_id"] for g in sub})}
     out["by_slice"] = by_slice
     costs = [g["cost_usd"] for g in grades if g.get("cost_usd") is not None]
-    if costs:
+    if costs or (spend and spend.get("total_usd")):
         successes = sum(g["task_success"] for g in grades)
-        out["cost"] = {"total_usd": sum(costs), "per_task_usd": sum(costs) / len(costs),
-                       "per_success_usd": sum(costs) / successes if successes else None}
+        total = spend["total_usd"] if spend else sum(costs)
+        out["cost"] = {"total_usd": total, "discarded_usd": (spend or {}).get("discarded_usd", 0.0),
+                       "per_task_usd": sum(costs) / len(costs) if costs else None,
+                       "per_success_usd": sum(costs) / successes if costs and successes else None,
+                       "basis": (spend or {}).get("basis")}
     lat = sorted(g["latency_s"] for g in grades if g.get("latency_s") is not None)
     if lat:
         out["latency_s"] = {"p50": lat[len(lat) // 2], "p95": lat[min(len(lat) - 1, int(0.95 * len(lat)))]}
@@ -231,7 +273,19 @@ def aggregate(grades: list[dict]) -> dict[str, Any]:
         for k, v in (g.get("usage") or {}).items():
             usage[k] += v
     out["usage"] = dict(usage)
-    out["harness_errors"] = sum(1 for g in grades if g.get("harness_error"))
+    out["integrity_failures"] = len(integrity)
+    out["integrity_by_kind"] = {k: sum(1 for g in integrity if g.get("error_kind") == k)
+                                for k in sorted({g.get("error_kind") or "exception" for g in integrity})}
+    out["harness_errors"] = len(integrity)  # older name, kept for existing readers
+    out["replicate_swing"] = replicate_swing(grades)
+    if expected_episodes is not None:
+        missing = expected_episodes - len(grades)
+        out["n_expected_episodes"] = expected_episodes
+        out["n_missing_episodes"] = missing  # never run, or still an integrity failure
+        out["complete"] = missing == 0
+        from evals.registry import prereg
+
+        out["degraded"] = expected_episodes > 0 and missing / expected_episodes > prereg("runs.degraded_share")
     return out
 
 
@@ -268,18 +322,62 @@ def summary_markdown(config: dict[str, Any], agg: dict[str, Any]) -> str:
     lines += ["", "| Error type | Share of episodes |", "|---|---|"]
     for e, v in agg["error_types"].items():
         lines.append(f"| {e} | {100 * v:.1f}% |")
-    if agg.get("harness_errors"):
-        lines += ["", f"**{agg['harness_errors']} episodes hit a harness or API error** (see episodes.jsonl)."]
+    if agg.get("integrity_failures"):
+        kinds = ", ".join(f"{k} {v}" for k, v in agg.get("integrity_by_kind", {}).items())
+        lines += ["", f"**{agg['integrity_failures']} (case, run) pairs are integrity failures** ({kinds}); "
+                      "they are excluded from every metric. `python -m evals.run --resume <dir>` re-runs them."]
+    if agg.get("n_missing_episodes"):
+        lines += ["", f"**Incomplete:** {agg['n_missing_episodes']} of {agg['n_expected_episodes']} expected episodes "
+                      f"have no complete attempt{' (degraded arm)' if agg.get('degraded') else ''}."]
+    if agg.get("replicate_swing") is not None:
+        lines += ["", f"Replicate swing (noise floor): {100 * agg['replicate_swing']:.1f} pts."]
     return "\n".join(lines) + "\n"
+
+
+def read_episodes(run_dir: Path) -> list[dict]:
+    """Every attempt in episodes.jsonl; a torn last line (a crash mid-write) is skipped."""
+    path = run_dir / "episodes.jsonl"
+    out = []
+    for line in (path.read_text().splitlines() if path.exists() else []):
+        try:
+            out.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return out
+
+
+def final_attempts(episodes: list[dict]) -> dict[tuple[str, int], dict]:
+    """For each (case, run): the last complete attempt, or the last attempt if none completed."""
+    final: dict[tuple[str, int], dict] = {}
+    for ep in episodes:
+        key = (ep["case_id"], ep.get("run", 0))
+        prev = final.get(key)
+        if prev is None or ep.get("error") is None or prev.get("error") is not None:
+            final[key] = ep
+    return final
+
+
+def spend(episodes: list[dict], final: dict[tuple[str, int], dict]) -> dict[str, Any]:
+    total = sum(ep.get("cost_usd") or 0.0 for ep in episodes)
+    kept = sum(ep.get("cost_usd") or 0.0 for ep in final.values() if ep.get("error") is None)
+    bases = {ep.get("cost_basis") for ep in episodes if ep.get("cost_basis")}
+    return {"total_usd": total, "discarded_usd": total - kept,
+            "basis": None if not bases else ("billed" if bases == {"billed"} else "estimated")}
 
 
 def grade_run(run_dir: Path) -> dict[str, Any]:
     config = json.loads((run_dir / "config.json").read_text())
     cases = {c["id"]: c for c in map(json.loads, Path(config["cases_file"]).read_text().splitlines())}
-    episodes = [json.loads(line) for line in (run_dir / "episodes.jsonl").read_text().splitlines()]
-    grades = [grade_episode(cases[ep["case_id"]], ep) for ep in episodes]
+    episodes = read_episodes(run_dir)
+    final = final_attempts(episodes)
+    grades = []
+    for (cid, _run), ep in sorted(final.items()):
+        g = grade_episode(cases[cid], ep)
+        g["attempts"] = sum(1 for e in episodes if e["case_id"] == cid and e.get("run", 0) == _run)
+        grades.append(g)
     (run_dir / "grades.jsonl").write_text("".join(json.dumps(g, default=str) + "\n" for g in grades))
-    agg = aggregate(grades)
+    expected = len(config["case_ids"]) * config["runs"] if config.get("case_ids") else None
+    agg = aggregate(grades, spend(episodes, final), expected)
     (run_dir / "summary.json").write_text(json.dumps(agg, indent=2, default=str) + "\n")
     (run_dir / "summary.md").write_text(summary_markdown(config, agg))
     return agg

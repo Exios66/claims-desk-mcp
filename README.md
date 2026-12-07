@@ -146,21 +146,22 @@ refreshes the contract snapshot.
 
 ## Eval
 
-200 cases across eight slices, a harness that runs Claude (or an open-weight model on Modal) against the real
-server, a code-only grader with bootstrap confidence intervals, four experiments (models; description quality; 8 vs
-25 tools; structured vs prose results), and a report that draws the case study's figures in light and dark. Details
-in [docs/eval.md](docs/eval.md).
+200 cases across eight slices, a harness that runs models against the real server (through OpenRouter, each pinned
+to one provider, or Claude directly), a code-only grader, paired comparisons ported from mailroom-dojo, four
+pre-registered experiments (low-cost models against Haiku 5.5; description quality; 8 vs 25 tools; structured vs
+prose results), and a report that draws the case study's figures in light and dark. Details in
+[docs/eval.md](docs/eval.md); the plan is [input/ideas/model-comparison-plan.md](input/ideas/model-comparison-plan.md).
 
 ```bash
 make eval-oracle   # model-free self-test: 100%, no cost
 ```
 
 ```bash
-make experiments   # dry run: the plan and its estimated cost (about $39 for everything), spends nothing
+make experiments   # dry run: the plan and its estimated cost (about $5 for the test phase), spends nothing
 ```
 
 ```bash
-make eval-haiku    # first real run, capped at $2; needs ANTHROPIC_API_KEY
+make eval-smoke    # first real run: one roster model on 3 dev cases via OpenRouter, capped at $0.25
 ```
 
 The case study is [docs/case-study.qmd](docs/case-study.qmd) (Quarto); `make report` fills its Results section from
@@ -172,8 +173,8 @@ The case study is [docs/case-study.qmd](docs/case-study.qmd) (Quarto); `make rep
 |---|---|
 | M0: data, schema | done |
 | M1: 8 tools, roles over stdio, audit, tests, works in Claude Code | done (risk tier stubbed) |
-| M2: 200 eval cases, harness, grader, first Haiku run | built and verified; Haiku run waiting on `ANTHROPIC_API_KEY` |
-| M3: four experiments and charts | runner, cost estimate and figures built; runs waiting on the key |
+| M2: 200 eval cases, harness, grader, first model run | built and verified; first run waiting on the OpenRouter key |
+| M3: four experiments and charts | pre-registered; runner, resume, paired comparisons and figures built; runs pending |
 | M4: case study, demo video; Streamable HTTP and OAuth | page, runbook, rehearsal, HTTP and OAuth done; results and video pending |
 
 ## License

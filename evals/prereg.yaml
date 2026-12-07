@@ -1,0 +1,103 @@
+# Pre-registered numbers for input/ideas/model-comparison-plan.md (signed off 2026-12-07).
+#
+# Every number the analysis or the runner relies on lives here with a reason, after mailroom-dojo's
+# threshold registry (config/thresholds.yaml). Code reads these through evals/registry.py; a test fails if
+# evals/compare.py hard-codes one of them. Changing a value after the prereg-v1 tag is a deviation and goes
+# in the plan's Deviations Log.
+
+statistics:
+  n_boot:
+    value: 2000
+    reason: mailroom-dojo paired_bootstrap_delta default (statistics/bootstrap.py DEFAULT_N_BOOT)
+  seed:
+    value: 42
+    reason: mailroom-dojo DEFAULT_SEED; random.Random(seed) per call so intervals are reproducible
+  alpha:
+    value: 0.05
+    reason: two-sided 95% intervals and tests, as in mailroom-dojo DEFAULT_ALPHA
+  sesoi:
+    value: 0.05
+    reason: smallest effect of interest (5 pp); a superiority test is refuted when the CI upper bound is below it
+  ni_margin:
+    value: 0.08
+    reason: H1 non-inferiority margin; about 86% power when two models are truly equal at n=102 (plan, Power)
+  majority:
+    value: 0.5
+    reason: a case passes for McNemar when its mean success over complete runs is above this (2 of 3 runs)
+  ceiling:
+    value: 0.95
+    reason: a dev-pilot baseline at or above this on a primary metric marks that superiority test ceiling-limited
+
+runs:
+  runs_per_case:
+    value: 3
+    reason: replicates per case; also the source of the noise floor (replicate swing)
+  episode_retries:
+    value: 2
+    reason: in-run re-attempts of an episode that ended in an integrity failure
+  resume_passes:
+    value: 3
+    reason: resume passes before remaining integrity failures are accepted as missing
+  degraded_share:
+    value: 0.02
+    reason: an arm with more than this share of expected episodes still missing is marked degraded
+  max_tokens:
+    value: 16000
+    reason: per-response output cap (raised only by calibration rule C4)
+  max_turns:
+    value: 15
+    reason: model calls per episode (raised only by calibration rule C4)
+  retry_delay_s:
+    value: 5
+    reason: base wait before re-attempting an episode; doubles per attempt
+  reasoning_effort:
+    value: medium
+    reason: OpenRouter unified reasoning effort, the same for every model
+
+model_retry:
+  attempts:
+    value: 5
+    reason: mailroom-dojo retry.py policy (per model call)
+  base_s:
+    value: 1.0
+    reason: mailroom-dojo retry.py base wait
+  rate_limit_base_s:
+    value: 8.0
+    reason: mailroom-dojo retry.py base wait after a rate limit
+  max_s:
+    value: 60.0
+    reason: mailroom-dojo retry.py maximum wait
+  jitter:
+    value: 0.3
+    reason: mailroom-dojo retry.py jitter fraction
+
+budget:
+  total_usd:
+    value: 20.0
+    reason: user's hard cap for the whole experiment, billed (sign-off Q4 of the first draft; reaffirmed)
+  pilot_usd:
+    value: 4.0
+    reason: dev pilot cap (Task 5)
+  tuning_usd:
+    value: 1.5
+    reason: description-tuning check cap (Task 6)
+  test_usd:
+    value: 12.0
+    reason: test-run cap (Task 9); also the C1 projection threshold
+
+calibration:
+  c3_integrity_share:
+    value: 0.02
+    reason: integrity failures above this share of an arm's pilot episodes must be investigated
+  c4_limit_share:
+    value: 0.01
+    reason: max_tokens or max_turns stops above this share raise the limit for all arms
+  c5_answer_parsed:
+    value: 0.97
+    reason: ANSWER lines parsed below this share allow one format revision
+  c6_refusal_share:
+    value: 0.02
+    reason: refusal stops above this share are reported in Limitations
+  c8_rate_limit_share:
+    value: 0.01
+    reason: lower concurrency until integrity failures from rate limits fall below this

@@ -96,7 +96,7 @@ token count (±50%, before reasoning tokens).
 |---|---|---|---|---|---:|
 | Reference | `anthropic/claude-haiku-5.5` | Anthropic | 0.10 / 0.50 | not accepted (default) | $0.49 |
 | Ablations + H1 | `qwen/qwen3.7-flash` | Alibaba (only endpoint) | 0.03 / 0.13 | 0 | $0.14 |
-| H1 | `openai/gpt-6-luna` | OpenAI | 0.05 / list | not accepted (default) | ≈ $0.40 |
+| H1 | `openai/gpt-6-luna` | OpenAI (standard tier) | 0.10 / 0.50 | not accepted (default) | $0.49 |
 | H1 | `z-ai/glm-5.3-flash` | Z.AI (fp8) | 0.15 / 0.50 | 0 | $0.65 |
 | H1 | `deepseek/deepseek-v4.1-flash-1017` | DeepSeek | 0.30 / 1.20 | 0 | $1.37 |
 | H1 | `google/gemma-4-26b-a4b-it` | Google | 0.15 / 0.60 | 0 | $0.69 |
@@ -266,63 +266,63 @@ tag (Task 8).
 `tests/test_report.py`
 
 - [x] Per-model cache-read prices for the direct Anthropic path (`agent/prices.py`)
-- [ ] `evals/prereg.yaml`: every number in this plan (SESOI, NI margin, n_boot 2000, seed 42, alpha, majority rule,
+- [x] `evals/prereg.yaml`: every number in this plan (SESOI, NI margin, n_boot 2000, seed 42, alpha, majority rule,
       caps, C-rule thresholds, retry policy), each with a `reason`. A test fails if `compare.py` or `run.py` uses a
       numeric literal for any of them.
-- [ ] `grade.py`:
+- [x] `grade.py`:
   - grade the last complete attempt per (case, run);
   - integrity failures are excluded from the metrics; output failures score as failures;
   - total cost sums every attempt's billed cost;
   - the summary gains `complete`, `integrity_failures`, `n_missing_episodes` and `replicate_swing`.
-- [ ] `run.py` retries: per-episode retries with every attempt appended under an `attempt` index.
-- [ ] `run.py` budget: `--max-cost` is checked before every model call and stops cleanly (`status: stopped`).
-- [ ] `run.py` resume: `--resume <dir>` refuses if the case file's sha changed, and the selected case IDs are stored
+- [x] `run.py` retries: per-episode retries with every attempt appended under an `attempt` index.
+- [x] `run.py` budget: `--max-cost` is checked before every model call and stops cleanly (`status: stopped`).
+- [x] `run.py` resume: `--resume <dir>` refuses if the case file's sha changed, and the selected case IDs are stored
       in `config.json`.
-- [ ] `experiments.py`:
+- [x] `experiments.py`:
   - generalised to the roster in `evals/models.yaml`;
   - reuses only complete runs and resumes partial ones;
   - estimates only the remaining share;
   - stops the sequence when a run stops on cost.
-- [ ] `compare.py`:
+- [x] `compare.py`:
   - paired percentile bootstrap (mailroom-dojo indexing: `lo = round(α/2·B) − 1`, `hi = round((1 − α/2)·B) − 1`);
   - exact McNemar on majority pass/fail; Holm within a family;
   - noise floor from replicate swings;
   - the decision rules for superiority and non-inferiority, and the ceiling flag;
   - excludes from both arms any case that is an integrity failure in either;
   - CLI `python -m evals.compare A B --metric ...`.
-- [ ] `report.py`:
+- [x] `report.py`:
   - confirmatory table (test, Δ, CI, NF, raw and Holm p, decision) in `docs/figures/confirmatory.md`, included in
     the results section;
   - labels for degraded and ceiling-limited results;
   - roster colours for the OpenRouter models.
-- [ ] Tests:
+- [x] Tests:
   - retry-then-success is graded on the success;
   - a cost stop followed by resume completes with no duplicate (case, run);
   - compare gives Δ = 0 and p = 1 on identical runs and the right sign on a known shift;
   - the percentile indices match mailroom-dojo's;
   - Holm order; NI decision boundaries;
   - integrity exclusion applies to both arms.
-- [ ] `make ci-fast` green
+- [x] `make ci-fast` green
 
 ### Task 2: OpenRouter backend and record-keeping (no spend)
 **Files:** `agent/backends/openai_compat.py`, `evals/models.yaml`, `evals/run.py`, `agent/harness.py`,
 `tests/test_eval.py`
 
-- [ ] `evals/models.yaml`: the roster table above (ID, pinned provider, quantization, temperature support, list
+- [x] `evals/models.yaml`: the roster table above (ID, pinned provider, quantization, temperature support, list
       prices read 2026-12-07, reason).
-- [ ] Backend request body:
+- [x] Backend request body:
   - `extra_body` with `provider {order: [pinned], allow_fallbacks: false, require_parameters: true}`, plus
     `reasoning {effort}` and `usage {include: true}`;
   - temperature 0 only where `models.yaml` says it's accepted.
-- [ ] Backend records per turn: served `model`, `provider`, billed `usage.cost`, and reasoning and cached tokens.
+- [x] Backend records per turn: served `model`, `provider`, billed `usage.cost`, and reasoning and cached tokens.
       The harness flags a served model or provider mismatch as an integrity failure.
-- [ ] Episode cost uses billed cost when present, else list price × tokens (marked `estimated`).
-- [ ] `run.py`:
+- [x] Episode cost uses billed cost when present, else list price × tokens (marked `estimated`).
+- [x] `run.py`:
   - records the prompt sha256, SDK versions and Python version;
   - refuses `--split test` on a dirty tree or without the `prereg-v1` tag (override only with
     `--deviation "<text>"`, written into `config.json`).
-- [ ] Test with a fake OpenAI client: request body shape, cost taken from billed usage, mismatch flagged.
-- [ ] `make ci-fast` green
+- [x] Test with a fake OpenAI client: request body shape, cost taken from billed usage, mismatch flagged.
+- [x] `make ci-fast` green
 
 ### Task 3: Hand-review the 200 cases (you or a second person; no spend)
 **Files:** `evals/cases/review.md`
@@ -442,3 +442,20 @@ This repo has no research-project scaffold, so the log lives here.
   Added here because mailroom-dojo doesn't have it: Holm correction, a smallest effect of interest, non-inferiority
   margins sized by power, and pre-registration. If an LLM judge is ever added, mailroom-dojo's gold-gate protocol
   applies: blind human census, stratified audit, a Clopper-Pearson bar, kappa and confidence calibration.
+- **D2 (2026-12-07, operational, before the freeze, no data):** found while building Tasks 1–2.
+  - GPT-6 Luna's roster price was "0.05 / list". The pinned standard-tier `openai` endpoint lists $0.10 / $0.50,
+    the same as Haiku 5.5, so its test-arm estimate goes from ≈ $0.40 to $0.49. `evals/models.yaml` has the
+    corrected price. The planned total is still ≈ $10.
+  - The experiment index is written per split (`results/experiments-dev.json`, `results/experiments-test.json`), so
+    the dev pilot can't be mistaken for test arms. The ceiling rule reads the dev index; the confirmatory table reads
+    the test index.
+  - H1 uses the same 3 runs per case as every other arm (`runs.runs_per_case`).
+  - Two cases the decision rules leave open, settled here in the rules' listed order:
+    - when an H1 interval is both above −8 pp and entirely below 0 with Holm p < .05, the decision is
+      **non-inferior**, with the note "worse than the reference, within the margin";
+    - when an H2–H4 interval is above max(0, NF) with Holm p < .05 but its upper bound is below +5 pp, the decision
+      is **supported**, with the note "smaller than the smallest effect of interest".
+  - A family is decided only when all its tests have run, because Holm needs the whole family. Until then each of
+    its tests shows "family incomplete".
+  - The dry-run heuristic in `evals/experiments.py` assumes no prompt caching and puts the test phase at about
+    $5.20, inside the planned ≈ $6.8.

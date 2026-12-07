@@ -17,11 +17,12 @@ data = [
     "pandas>=2.2",
     "numpy>=1.26",
 ]
-# The eval harness: Claude through the Anthropic SDK; the open-weight model through vLLM's
-# OpenAI-compatible endpoint.
+# The eval harness: Claude through the Anthropic SDK; the roster through OpenRouter (or vLLM) on the
+# OpenAI-compatible API; pyyaml reads the pre-registration (evals/prereg.yaml, evals/models.yaml).
 eval = [
     "anthropic>=2.15,<3",
     "openai>=3,<4",
+    "pyyaml>=6",
 ]
 # Deploying the open-weight model (deploy/modal_llm.py).
 deploy = [
@@ -38,6 +39,7 @@ dev = [
     "ruff>=0.6",
     "uvicorn>=0.30",
     "opentelemetry-sdk>=1.30",
+    "pyyaml>=6",
 ]
 # Figures for the case study (evals/report.py).
 report = [

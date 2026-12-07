@@ -15,11 +15,25 @@ PRICES: dict[str, tuple[float, float, float]] = {
 CACHE_WRITE_MULTIPLIER = 1.25
 
 
+def list_prices(model: str) -> tuple[float, float, float] | None:
+    """(input, output, cache read) in USD per million tokens: direct Anthropic models, then the OpenRouter roster."""
+    if model in PRICES:
+        return PRICES[model]
+    from evals.registry import roster
+
+    m = roster().get(model)
+    if m is None:
+        return None
+    return m.price_input, m.price_output, m.price_cache_read if m.price_cache_read is not None else m.price_input
+
+
 def cost_usd(
     model: str, input_tokens: int, output_tokens: int, cache_read: int = 0, cache_write: int = 0
 ) -> float | None:
-    if model not in PRICES:
+    """List-price cost. `input_tokens` excludes cached tokens, which are passed as `cache_read`."""
+    prices = list_prices(model)
+    if prices is None:
         return None
-    pin, pout, pread = PRICES[model]
+    pin, pout, pread = prices
     return (input_tokens * pin + cache_write * pin * CACHE_WRITE_MULTIPLIER + cache_read * pread
             + output_tokens * pout) / 1e6

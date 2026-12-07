@@ -1,23 +1,27 @@
 """Case-study figures and tables from eval results.
 
-Reads results/experiments.json (written by `python -m evals.experiments --run`) or explicit run
-folders, and writes to docs/figures/:
+Reads results/experiments-<split>.json (written by `python -m evals.experiments --run`; the older
+results/experiments.json is read if there is no per-split index) or explicit run folders, and writes
+to docs/figures/:
 
   <figure>-light.svg, <figure>-dark.svg   the same chart stepped for each theme (Quarto picks one)
   <figure>.md                             the table view of the same numbers
   results.md                              headline table for the README
+  confirmatory.md                         the pre-registered tests and their decisions (evals/compare.py)
 
 Figures (one per experiment, plus the overview): success-by-model, toolbox-size, error-types,
 cost-vs-success, descriptions, result-format.
 
-Design follows the dataviz reference palette: model colours in fixed order (Haiku blue, Sonnet orange,
-Opus aqua; the open-weight model in neutral grey), validated for colour-vision deficiency in light and
+Design follows the dataviz reference palette: the two ablation models get the categorical colours
+(Haiku 5.5 blue, Qwen3.7-Flash orange; Sonnet and Opus on the direct path keep orange and aqua), every
+other roster model is neutral grey and named by its direct label, validated for colour-vision deficiency in light and
 dark (scripts in the dataviz skill; all checks pass). Text stays in ink colours; every mark is direct-
 labelled or named on an axis, and every figure has a table view. Thin marks: dots with surface rings,
 2px lines, hairline grids, no dual axes.
 
 Usage:
-  python -m evals.report                       # from results/experiments.json
+  python -m evals.report                       # from results/experiments-test.json
+  python -m evals.report --split dev           # the dev pilot
   python -m evals.report --runs results/A results/B --out /tmp/figs
 """
 
@@ -30,18 +34,22 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from evals.registry import roster
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "figures"
 
 THEMES = {
     "light": {"surface": "#ffffff", "ink": "#191919", "ink2": "#666666", "grid": "#e7e7e7", "axis": "#c2c2c2",
               "series": {"claude-haiku-5-5": "#257de0", "claude-sonnet-5-5": "#f47230",
-                         "claude-opus-5-5": "#00b894"}, "other": "#666666"},
+                         "claude-opus-5-5": "#00b894", "anthropic/claude-haiku-5.5": "#257de0",
+                         "qwen/qwen3.7-flash": "#f47230"}, "other": "#666666"},
     "dark": {"surface": "#191919", "ink": "#efefef", "ink2": "#9c9c9c", "grid": "#303030", "axis": "#474747",
              "series": {"claude-haiku-5-5": "#338ced", "claude-sonnet-5-5": "#e76624",
-                        "claude-opus-5-5": "#00a888"}, "other": "#9c9c9c"},
+                        "claude-opus-5-5": "#00a888", "anthropic/claude-haiku-5.5": "#338ced",
+                        "qwen/qwen3.7-flash": "#e76624"}, "other": "#9c9c9c"},
 }
-MODEL_ORDER = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
+MODEL_ORDER = [*roster().ids, "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
 NICE = {"claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5",
         "qwen3-8b": "Qwen3-8B (open weights)"}
 METRICS = [("task_success", "Task success"), ("first_tool_correct", "First tool right"),
@@ -86,7 +94,13 @@ def load(path: Path) -> Run:
 
 
 def name(model: str) -> str:
-    return NICE.get(model, model)
+    m = roster().get(model)
+    return NICE.get(model) or (m.label if m else model)
+
+
+def run_label(r: Run) -> str:
+    """The model's name, marked when more than the registered share of its episodes never completed."""
+    return name(r.model) + (" (degraded)" if r.summary.get("degraded") else "")
 
 
 def order(runs: list[Run]) -> list[Run]:
@@ -169,7 +183,7 @@ def fig_success(runs: list[Run], stem: Path) -> str:
             ax.invert_yaxis()
             ax.spines["left"].set_visible(False)
         axes[0].set_yticks(range(len(runs)))
-        axes[0].set_yticklabels([name(r.model) for r in runs], color=t["ink"])
+        axes[0].set_yticklabels([run_label(r) for r in runs], color=t["ink"])
         fig.suptitle("Tool use by model, held-out test cases (dot = mean, line = 95% CI)", x=0.01, ha="left",
                      fontsize=11, color=t["ink2"])
         fig.tight_layout()
@@ -177,7 +191,7 @@ def fig_success(runs: list[Run], stem: Path) -> str:
     rows = ["| Model | " + " | ".join(label for _, label in METRICS) + " |", "|---|" + "---|" * len(METRICS)]
     for r in runs:
         cells = [f"{100 * m:.1f}% ({100 * lo:.1f}–{100 * hi:.1f})" for m, lo, hi in (r.metric(k) for k, _ in METRICS)]
-        rows.append(f"| {name(r.model)} | " + " | ".join(cells) + " |")
+        rows.append(f"| {run_label(r)} | " + " | ".join(cells) + " |")
     return "\n".join(rows)
 
 
@@ -199,7 +213,7 @@ def _pairs_chart(pairs: list[tuple[Run, Run]], metric_fn, labels: tuple[str, str
             ax.annotate(f"{labels[1]} {100 * mb:.0f}%", (mb, i), xytext=(0, -14), textcoords="offset points",
                         ha="center", fontsize=8.5, color=t["ink"])
         ax.set_yticks(range(len(pairs)))
-        ax.set_yticklabels([name(a.model) for a, _ in pairs], color=t["ink"])
+        ax.set_yticklabels([run_label(a) for a, _ in pairs], color=t["ink"])
         ax.set_ylim(-0.7, len(pairs) - 0.3)
         ax.invert_yaxis()
         ax.spines["left"].set_visible(False)
@@ -211,7 +225,7 @@ def _pairs_chart(pairs: list[tuple[Run, Run]], metric_fn, labels: tuple[str, str
     rows = [f"| Model | {labels[0]} | {labels[1]} | Change |", "|---|---|---|---|"]
     for a, b in pairs:
         (ma, la, ha), (mb, lb, hb) = metric_fn(a), metric_fn(b)
-        rows.append(f"| {name(a.model)} | {100 * ma:.1f}% ({100 * la:.1f}–{100 * ha:.1f}) | "
+        rows.append(f"| {run_label(a)} | {100 * ma:.1f}% ({100 * la:.1f}–{100 * ha:.1f}) | "
                     f"{100 * mb:.1f}% ({100 * lb:.1f}–{100 * hb:.1f}) | {100 * (mb - ma):+.1f} pts |")
     return "\n".join(rows)
 
@@ -238,14 +252,14 @@ def fig_errors(runs: list[Run], stem: Path) -> str:
             ax.spines["left"].set_visible(False)
             ax.spines["bottom"].set_color(t["axis"])
         axes[0].set_yticks(range(len(runs)))
-        axes[0].set_yticklabels([name(r.model) for r in runs], color=t["ink"])
+        axes[0].set_yticklabels([run_label(r) for r in runs], color=t["ink"])
         fig.suptitle("Share of episodes with each kind of error (an episode can have several)", x=0.01, ha="left",
                      fontsize=11, color=t["ink2"])
         fig.tight_layout()
         finish(fig, axes, stem, theme)
     rows = ["| Model | " + " | ".join(label for _, label in ERRORS) + " |", "|---|" + "---|" * len(ERRORS)]
     for r in runs:
-        rows.append(f"| {name(r.model)} | " + " | ".join(f"{100 * r.summary['error_types'].get(k, 0):.1f}%"
+        rows.append(f"| {run_label(r)} | " + " | ".join(f"{100 * r.summary['error_types'].get(k, 0):.1f}%"
                                                       for k, _ in ERRORS) + " |")
     return "\n".join(rows)
 
@@ -261,7 +275,7 @@ def fig_cost(runs: list[Run], stem: Path, gpu_usd_per_hour: float) -> str:
             c = color(t, r.model)
             ax.plot([x, x], [lo, hi], color=c, lw=2, solid_capstyle="round", zorder=2)
             dot(ax, x, mean, c, t, size=9)
-            ax.annotate(name(r.model), (x, mean), xytext=(9, 0), textcoords="offset points", va="center",
+            ax.annotate(run_label(r), (x, mean), xytext=(9, 0), textcoords="offset points", va="center",
                         fontsize=9.5, color=t["ink"])
         ax.set_xscale("log")
         ax.set_ylim(0, 1.02)
@@ -283,7 +297,7 @@ def fig_cost(runs: list[Run], stem: Path, gpu_usd_per_hour: float) -> str:
     for r in runs:
         c = r.summary.get("cost") or {}
         per_task = f"${c['per_task_usd']:.4f}" if c.get("per_task_usd") else "GPU time"
-        rows.append(f"| {name(r.model)} | {100 * r.metric('task_success')[0]:.1f}% | {per_task} | "
+        rows.append(f"| {run_label(r)} | {100 * r.metric('task_success')[0]:.1f}% | {per_task} | "
                     f"${r.cost_per_success(gpu_usd_per_hour):.4f} |")
     return "\n".join(rows)
 
@@ -291,8 +305,18 @@ def fig_cost(runs: list[Run], stem: Path, gpu_usd_per_hour: float) -> str:
 # ---------------------------------------------------------------- assembly
 
 
-def from_index(results: Path) -> dict[str, list[Run]]:
-    index = json.loads((results / "experiments.json").read_text())
+def index_path(results: Path, split: str = "test") -> Path | None:
+    for p in (results / f"experiments-{split}.json", results / "experiments.json"):
+        if p.exists():
+            return p
+    return None
+
+
+def from_index(results: Path, split: str = "test") -> dict[str, list[Run]]:
+    path = index_path(results, split)
+    if path is None:
+        raise FileNotFoundError(f"no experiments index for the {split} split in {results}")
+    index = json.loads(path.read_text())
     out: dict[str, list[Run]] = {}
     for exp, spec in index.items():
         out[exp] = [load(results / a["results"]) for a in spec["arms"] if a.get("results")]
@@ -304,9 +328,16 @@ def arm_of(r: Run) -> tuple:
     return (c.get("descriptions", "full"), bool(c.get("decoys")), c.get("result_format", "json"))
 
 
-def build(groups: dict[str, list[Run]], out: Path, gpu_usd_per_hour: float = GPU_USD_PER_HOUR) -> list[str]:
+def build(groups: dict[str, list[Run]], out: Path, gpu_usd_per_hour: float = GPU_USD_PER_HOUR,
+          results: Path | None = None) -> list[str]:
+    """Every figure and table. With `results`, the confirmatory table is written first (test split only)."""
     out.mkdir(parents=True, exist_ok=True)
     made = []
+    if results is not None:
+        from evals.compare import write_confirmatory
+
+        if write_confirmatory(results, out):
+            made.append("confirmatory")
 
     def write_table(stem: str, md: str, caption: str) -> None:
         (out / f"{stem}.md").write_text(f"{caption}\n\n{md}\n")
@@ -344,13 +375,14 @@ def build(groups: dict[str, list[Run]], out: Path, gpu_usd_per_hour: float = GPU
         write_table("result-format", _pairs_chart(p, lambda r: r.slice_success("multi_step"), ("prose", "JSON"),
                                                   "Multi-step success: prose tool results vs structured JSON",
                                                   out / "result-format", "Task success, multi-step slice"),
-                    "Multi-step task success with prose vs structured tool results.")
+                    "Multi-step task success with prose vs structured tool results (secondary outcome S2; the "
+                    "confirmatory H4 test uses every tool-using case).")
     if base:
         lines = ["| Model | Task success | First tool right | Arguments exact | Cost per task |",
                  "|---|---|---|---|---|"]
         for r in order(base):
             c = (r.summary.get("cost") or {}).get("per_task_usd")
-            lines.append(f"| {name(r.model)} | {100 * r.metric('task_success')[0]:.1f}% | "
+            lines.append(f"| {run_label(r)} | {100 * r.metric('task_success')[0]:.1f}% | "
                          f"{100 * r.metric('first_tool_correct')[0]:.1f}% | {100 * r.metric('args_exact')[0]:.1f}% | "
                          f"{'$' + format(c, '.4f') if c else 'GPU time'} |")
         (out / "results.md").write_text("\n".join(lines) + "\n")
@@ -365,7 +397,7 @@ SECTION_TITLES = {
     "cost-vs-success": ("Cost per successful task", "Experiment 1. The open-weight model's cost is GPU time."),
     "descriptions": ("Tool descriptions", "Experiment 2. Same tools, one-line vs full descriptions."),
     "toolbox-size": ("Toolbox size", "Experiment 3. The same tasks with 17 decoy tools added."),
-    "result-format": ("Structured vs prose results", "Experiment 4. Multi-step slice."),
+    "result-format": ("Structured vs prose results", "Experiment 4, secondary outcome S2: multi-step slice."),
 }
 
 
@@ -375,6 +407,14 @@ def results_section(made: list[str], groups: dict[str, list[Run]]) -> str:
     commits = sorted({r.config.get("git_commit", "?") for r in runs})
     parts = ["<!-- Generated by `python -m evals.report`; do not edit by hand. -->", "",
              f"Runs: {len({r.path for r in runs})}, at commit(s) {', '.join(f'`{c}`' for c in commits)}.", ""]
+    if "confirmatory" in made:
+        parts += ["### Confirmatory tests", "", "The pre-registered tests, decided by the rules written before any "
+                  "test-split data. Everything after this table is secondary or exploratory.", "",
+                  "{{< include figures/confirmatory.md >}}", ""]
+    degraded = sorted({run_label(r) for r in runs if r.summary.get("degraded")})
+    if degraded:
+        parts += [f"Degraded arms (more than the registered share of episodes never completed): "
+                  f"{', '.join(degraded)}.", ""]
     for stem, (title, caption) in SECTION_TITLES.items():
         if stem not in made:
             continue
@@ -390,15 +430,18 @@ def main() -> None:
     ap.add_argument("--results", type=Path, default=ROOT / "results")
     ap.add_argument("--runs", nargs="*", type=Path, help="run folders to treat as experiment 1 (instead of the index)")
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--split", default="test", choices=["dev", "test"])
     ap.add_argument("--gpu-usd-per-hour", type=float, default=GPU_USD_PER_HOUR)
     args = ap.parse_args()
     if args.runs:
         groups = {"1-models": [load(p) for p in args.runs]}
-    elif (args.results / "experiments.json").exists():
-        groups = from_index(args.results)
+    elif index_path(args.results, args.split):
+        groups = from_index(args.results, args.split)
     else:
-        raise SystemExit("no results/experiments.json yet; run `python -m evals.experiments --run` or pass --runs")
-    made = build(groups, args.out, args.gpu_usd_per_hour)
+        raise SystemExit(f"no results/experiments-{args.split}.json yet; run `python -m evals.experiments --run` "
+                         "or pass --runs")
+    made = build(groups, args.out, args.gpu_usd_per_hour,
+                 results=args.results if args.split == "test" and not args.runs else None)
     print("wrote", ", ".join(made), "to", args.out)
 
 
