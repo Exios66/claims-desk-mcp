@@ -3,7 +3,7 @@ title: "Claims-desk tool-use eval: cost-effective models via OpenRouter, and thr
 type: plan
 created: 2026-12-07
 updated: 2026-12-07
-status: draft            # becomes pre-registered once the user confirms H1–H4, the roster and the decision rules
+status: pre-registered   # signed off 2026-12-07 (Q1–Q4 below)
 author: mixed
 methodology: quantitative
 design: "docs/eval.md, evals/experiments.py, docs/case-study.qmd; statistics and record-keeping ported from mailroom-dojo (see Deviations Log D0, D1)"
@@ -243,14 +243,20 @@ Hard caps:
 - **Total $20, billed.** If C1 still projects above $12 after its drops, work stops and returns to the user before any
   test spend.
 
-## Sign-off questions
+## Sign-off (2026-12-07)
 
-- **Q1.** Confirm H1–H4 and the decision rules above: mailroom-dojo's keep rule (CI lower bound above the noise
-  floor), McNemar with Holm within each family, a 5 pp smallest effect of interest, and the ceiling rule.
-- **Q2.** H1's non-inferiority margin: −8 pp (recommended; about 86% power if equal), or −5 pp (about 47%)?
-- **Q3.** Roster: the 8 models above, or a change? Changing it changes H1's test count and the Holm family.
-- **Q4.** Ablation models: Qwen3.7-Flash and Claude Haiku 5.5 (recommended: cheapest plus reference, two
-  providers), or another pair?
+The user confirmed each question with the recommended answer, so the text above is the pre-registered version.
+Hypotheses, decision rules, roster and margins are frozen from here; later changes go in the Deviations Log.
+
+- **Q1. Decision rules:** confirmed. These are mailroom-dojo's keep rule (CI lower bound above the noise floor),
+  exact McNemar with Holm within each family, a 5 pp smallest effect of interest, the ceiling rule, and integrity
+  exclusion from both arms. Grading is code-only.
+- **Q2. H1 non-inferiority margin:** −8 pp.
+- **Q3. Roster:** the 8 models in the roster table.
+- **Q4. Ablation models:** Qwen3.7-Flash and Claude Haiku 5.5.
+
+Operational parameters (C1–C9 outcomes, the description-tuning result) are frozen separately at the `prereg-v1`
+tag (Task 8).
 
 ## Tasks
 
