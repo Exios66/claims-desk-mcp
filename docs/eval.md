@@ -95,6 +95,8 @@ make report-openrouter          # figures and the case study's Results section f
 
 - **Cost:** it asks for usage accounting and records the cost OpenRouter reports for each call, so `--max-cost`
   works for any model. A run won't start without `--max-cost`, and stops if an episode's cost can't be known.
+  Once the cap is passed no new episode starts, but those already in flight (up to `--concurrency`) may still
+  be billed, so leave a few episodes' worth of headroom or lower `--concurrency`.
 - **Reasoning:** effort is set explicitly (`--effort`, medium by default), and each turn's reasoning blocks go
   back unchanged with the tool results.
 - **Providers:** only providers that support tool calling are used; `--provider` pins one with fallbacks off,
