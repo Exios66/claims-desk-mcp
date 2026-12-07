@@ -48,8 +48,8 @@ class Arm:
     decoys: bool = False
     result_format: str = "json"
     split: str = "test"
-    runs: int = 3
-    effort: str = "medium"
+    runs: int = field(default_factory=lambda: prereg("runs.runs_per_case"))
+    effort: str = field(default_factory=lambda: prereg("runs.reasoning_effort"))
 
     @property
     def endpoint(self) -> str | None:
@@ -58,8 +58,11 @@ class Arm:
 
     @property
     def key(self) -> tuple:
+        from evals.run import PROMPT_SHA256
+
         return (self.model, self.backend, self.descriptions, self.decoys, self.result_format, self.split, self.runs,
-                self.effort if self.backend in ("anthropic", "openrouter") else None, self.endpoint)
+                self.effort if self.backend in ("anthropic", "openrouter") else None, self.endpoint,
+                prereg("runs.max_turns"), prereg("runs.max_tokens"), PROMPT_SHA256)
 
     @property
     def label(self) -> str:
@@ -83,13 +86,14 @@ def plan(models: list[str], ablation_models: list[str], runs: int, split: str, b
         Experiment("4-results", "H4: do structured results beat prose on tool-using cases?"),
     ]
     a = dict(runs=runs, split=split, backend=backend, effort=effort)
+    models_exp, descriptions_exp, toolbox_exp, results_exp = exps
     for m in models:
-        exps[0].arms.append(Arm(m, **a))
+        models_exp.arms.append(Arm(m, **a))
     for m in ablation_models:
         base = Arm(m, **a)
-        exps[1].arms += [base, Arm(m, descriptions="terse", **a)]
-        exps[2].arms += [base, Arm(m, decoys=True, **a)]
-        exps[3].arms += [base, Arm(m, result_format="text", **a)]
+        descriptions_exp.arms += [base, Arm(m, descriptions="terse", **a)]
+        toolbox_exp.arms += [base, Arm(m, decoys=True, **a)]
+        results_exp.arms += [base, Arm(m, result_format="text", **a)]
     return exps
 
 
@@ -113,21 +117,31 @@ def existing_runs() -> list[tuple[Path, dict, dict | None]]:
 
 
 def config_key(c: dict) -> tuple:
+    """Everything that changes what a model sees or may answer; a run is reused only if all of it matches."""
     backend = c.get("backend")
     return (c.get("model"), backend, c.get("descriptions"), bool(c.get("decoys")), c.get("result_format"),
             c.get("split"), c.get("runs"), c.get("effort") if backend in ("anthropic", "openrouter") else None,
-            (c.get("endpoint") or {}).get("endpoint"))
+            (c.get("endpoint") or {}).get("endpoint"), c.get("max_turns"), c.get("max_tokens"),
+            c.get("prompt_sha256"))
 
 
 def _matches(arm: Arm, c: dict) -> bool:
-    return (config_key(c) == arm.key and c.get("cases_sha256") == cases_sha(arm.split) and c.get("case_ids")
-            and not c.get("limited"))
+    from evals.run import PREREG_TAG
+
+    if arm.split == "test" and PREREG_TAG not in (c.get("git_tags") or []):
+        return False  # test arms count only if run from the frozen tag
+    return bool(config_key(c) == arm.key and c.get("cases_sha256") == cases_sha(arm.split) and c.get("case_ids")
+                and not c.get("limited") and not c.get("tag"))
+
+
+def _final(c: dict, s: dict | None) -> bool:
+    return bool((s and s.get("complete")) or c.get("final"))
 
 
 def find_existing(arm: Arm, runs) -> Path | None:
-    """A complete run of this arm, if any."""
+    """A finished run of this arm: complete, or final after its registered resume passes."""
     for path, c, s in reversed(runs):
-        if _matches(arm, c) and s and s.get("complete"):
+        if _matches(arm, c) and _final(c, s):
             return path
     return None
 
@@ -135,7 +149,7 @@ def find_existing(arm: Arm, runs) -> Path | None:
 def find_partial(arm: Arm, runs) -> tuple[Path, int] | None:
     """An unfinished run of this arm and how many (case, run) pairs it still needs."""
     for path, c, s in reversed(runs):
-        if _matches(arm, c) and not (s and s.get("complete")):
+        if _matches(arm, c) and not _final(c, s):
             left = c.get("remaining_pairs")
             if left is None:
                 left = len(c["case_ids"]) * c["runs"] - (s or {}).get("n_episodes", 0)
@@ -229,13 +243,15 @@ def c1_suggestion(rows, cap: float) -> list[str]:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--models", default=",".join(roster().ids))
+    ap.add_argument("--models", default=",".join(roster().active_ids))
     ap.add_argument("--ablation-models", default=",".join(roster().ablation_ids))
     ap.add_argument("--runs", type=int, default=prereg("runs.runs_per_case"))
     ap.add_argument("--split", default="test", choices=["dev", "test"])
     ap.add_argument("--only", help="comma-separated experiment names")
     ap.add_argument("--run", action="store_true", help="actually run (spends money); default is a dry run")
-    ap.add_argument("--max-cost", type=float, default=None, help="total for this invocation, checked per call")
+    ap.add_argument("--max-cost", type=float, default=None,
+                    help="cap for this invocation, checked per call; never more than what is left of the phase cap "
+                         "(dev: budget.pilot_usd, test: budget.test_usd) and the registered total")
     ap.add_argument("--concurrency", type=int, default=8)
     ap.add_argument("--deviation", help="reason for a test-split run off the prereg-v1 tag (logged)")
     args = ap.parse_args()
@@ -278,9 +294,20 @@ def main() -> None:
         if total > cap:
             print(f"\nC1: projected ${total:.2f} is over the ${cap:.2f} test cap. Registered drop order would remove: "
                   f"{', '.join(drops) or 'nothing more (stop and ask the user)'}.")
+    from evals.run import recorded_spend
+
+    phase_cap = prereg("budget.test_usd" if args.split == "test" else "budget.pilot_usd")
+    phase_spent = recorded_spend(RESULTS, lambda c: c.get("split") == args.split and not c.get("tag"))
+    total_spent = recorded_spend(RESULTS)
+    cap = min(phase_cap - phase_spent, prereg("budget.total_usd") - total_spent,
+              args.max_cost if args.max_cost is not None else float("inf"))
+    print(f"\nRecorded spend: ${phase_spent:.4f} on this phase (cap ${phase_cap:.2f}), ${total_spent:.4f} in all "
+          f"(cap ${prereg('budget.total_usd'):.2f}). This invocation may spend ${max(0.0, cap):.4f}.")
     if not args.run:
-        print("\nDry run: nothing was spent. Add --run (and --max-cost) to run the new arms.")
+        print("Dry run: nothing was spent. Add --run (and --max-cost) to run the new arms.")
         return
+    if cap <= 0:
+        raise SystemExit("nothing left under the registered caps")
 
     from evals.run import main_async, resume_async
 
@@ -292,8 +319,8 @@ def main() -> None:
     for a, have, part, _cost, _ in rows:
         if have:
             continue
-        left = None if args.max_cost is None else max(0.0, args.max_cost - spent)
-        if left is not None and left <= 0:
+        left = max(0.0, cap - spent)
+        if left <= 0:
             stopped = True
             break
         if part:
@@ -310,7 +337,7 @@ def main() -> None:
             out = asyncio.run(main_async(ns))
         cfg = json.loads((out / "config.json").read_text())
         spent += cfg["sessions"][-1]["spent_usd"]
-        if cfg["status"] == "complete":
+        if cfg["status"] == "complete" or cfg.get("final"):
             done[a.key] = out
         if cfg["status"] == "stopped":
             stopped = True

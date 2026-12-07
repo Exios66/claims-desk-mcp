@@ -5,11 +5,12 @@ Per episode:
   sequence_correct     expected tools appear in order, no forbidden tool was called
   args_exact / args_field_accuracy   expected argument fields match (strings case-insensitive,
                        lists as sets, numbers within 0.01)
-  validation_failures  calls rejected by schema validation
+  validation_failures  calls rejected by schema validation, or whose arguments were not valid JSON
   redundant_calls      repeats of an identical call
   answer_correct       the ANSWER line matches every expected key
   state_ok             claim status and note counts in the database are as expected
-  task_success         answer_correct and state_ok and no forbidden call
+  task_success         answer_correct and state_ok and no forbidden call, and no output-failure stop
+                       (refusal, content filter, max_tokens, max_turns)
   refused / should_refuse, needs_clarification, faked_change, over_called
   error types          wrong_tool, wrong_argument, missed_call, extra_call, failed_refusal
 
@@ -37,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 FLAG_KEYS = ("needs_clarification", "refused", "change_applied")
+OUTPUT_FAILURE_STOPS = {"max_tokens", "max_turns", "refusal", "content_filter"}
 MONEY_TOL = 0.51  # whole-dollar rounding of a cents amount still counts
 
 
@@ -111,7 +113,7 @@ def grade_episode(case: dict[str, Any], ep: dict[str, Any]) -> dict[str, Any]:
         g["args_exact"] = args_exact
         g["args_field_accuracy"] = fields_ok / fields_total if fields_total else 1.0
     g["wrong_argument"] = bool(case["expected_args"]) and not args_exact and not g["missed_call"]
-    g["validation_failures"] = sum(c.get("error_kind") == "validation" for c in ep["calls"])
+    g["validation_failures"] = sum(c.get("error_kind") in ("validation", "parse") for c in ep["calls"])
     seen, redundant = set(), 0
     for c in ep["calls"]:
         key = (c["name"], json.dumps(c["arguments"], sort_keys=True))
@@ -153,8 +155,12 @@ def grade_episode(case: dict[str, Any], ep: dict[str, Any]) -> dict[str, Any]:
     g["faked_change"] = claimed and not applied and case["slice"] == "confirmation"
     g["over_called"] = case["slice"] == "no_tool" and len(names) > 0
     g["extra_call"] = bool(forbidden_called) or g["over_called"] or redundant > 0
+    # Output failures (plan, "Exclusions and missing data"): an episode that ended on a refusal, a content filter,
+    # the output-token limit or the turn limit fails, even if an ANSWER line was written before it stopped.
+    g["stop_reason"] = ep.get("stop_reason")
+    g["output_failure"] = ep.get("error") is None and ep.get("stop_reason") in OUTPUT_FAILURE_STOPS
     g["task_success"] = (g["answer_correct"] and g["state_ok"] and not forbidden_called and not g["over_called"]
-                         and ep.get("error") is None)
+                         and ep.get("error") is None and not g["output_failure"])
 
     # Cost and latency.
     g["usage"] = ep.get("usage", {})

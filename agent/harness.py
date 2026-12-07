@@ -101,6 +101,10 @@ def step_cost(model: str, step: Step) -> tuple[float | None, str | None]:
     return (est, "estimated") if est is not None else (None, None)
 
 
+CLIENT_ERRORS = {"BadRequestError", "NotFoundError", "UnprocessableEntityError", "PermissionDeniedError",
+                 "AuthenticationError"}
+
+
 def root_exception(e: BaseException) -> BaseException:
     """The exception that ended the episode. The MCP client's task group wraps whatever is raised inside it
     in an ExceptionGroup; a spending-cap stop or an integrity error is found wherever it sits, else the
@@ -130,6 +134,10 @@ def error_kind(error: str | None) -> str | None:
         return "budget"
     if error.startswith("IntegrityError"):
         return "integrity"
+    if error.split(":", 1)[0] in CLIENT_ERRORS:
+        # A request the provider refused (400, 404, 422...). Still an integrity failure, but kept apart: in the pilot
+        # these are read by hand (rule C3), since a model's own output can be what made the request invalid.
+        return "client_error"
     return "exception"
 
 

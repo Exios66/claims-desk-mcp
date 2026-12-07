@@ -94,17 +94,23 @@ Following mailroom-dojo, an error by the model is a zero, and an error by the in
   run, then again on `--resume`.
 - **Every attempt stays in `episodes.jsonl`**, under an `attempt` index. Grading uses the last complete attempt for
   each (case, run). Cost counts every attempt, and the summary shows separately what was spent on discarded attempts.
-- **Output failures are scored as failures.** These are a missing ANSWER line, bad tool arguments, a refusal, or a
-  `max_tokens` or `max_turns` stop.
+- **Output failures are scored as failures.** These are a missing ANSWER line, or a refusal, content-filter,
+  `max_tokens` or `max_turns` stop. Invalid tool arguments, whether schema-rejected or not valid JSON, count as
+  validation failures. Malformed arguments are replayed to the provider as `{}`.
 - **Model calls retry with backoff:** 5 attempts, 1 s base (8 s after a rate limit), 60 s maximum, 0.3 jitter, and
   Retry-After is honoured.
-- **`--max-cost`** is checked before every model call. A run that reaches it stops cleanly with `status: stopped`, and
-  `python -m evals.run --resume results/<run>` finishes only the missing pairs. Resume refuses if the case file
-  changed.
+- **`--max-cost`** is required for a paid backend and is checked before every model call. It is also capped at
+  what is left of the registered $20 total, summed from every `results/*/episodes.jsonl`. A run that reaches the
+  cap stops cleanly with `status: stopped`, and `python -m evals.run --resume results/<run>` finishes only the
+  missing pairs. Resume refuses if the case file changed.
+- **After 3 resume passes a run is final.** Any integrity failures left are accepted as missing: those cases drop
+  out of both arms of each comparison. The OpenRouter error finish (`finish_reason: error`) is an integrity failure.
+  Provider client errors (400, 404, 422) are labelled `client_error` so they can be read by hand.
 - **`summary.json`** says whether the run is `complete`, how many integrity failures it had, how many episodes are
   missing, whether it is `degraded` (more than 2% missing), and its replicate swing.
 
-A model run on the held-out `--split test` is refused on a dirty tree, or when HEAD is not tagged `prereg-v1`. To
+A model run on the held-out split (`--split test`, or `--split all`, which contains it) is refused on a dirty tree,
+or when HEAD is not tagged `prereg-v1`. To
 override that, pass `--deviation "<why>"`; the reason is written into `config.json`.
 
 ## Experiments

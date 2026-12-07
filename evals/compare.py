@@ -282,7 +282,7 @@ def confirmatory(results: Path = RESULTS) -> list[Row]:
     test = _index(results, "test")
     r = roster()
     rows: list[Row] = []
-    for model in r.ids:
+    for model in r.active_ids:  # models dropped by rule C1 are not in the family, so Holm's m shrinks with them
         if model == r.reference:
             continue
         a, b = _run_of(test, "1-models", r.reference, BASE), _run_of(test, "1-models", model, BASE)

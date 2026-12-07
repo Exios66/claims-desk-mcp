@@ -116,3 +116,55 @@ def test_test_split_guard(monkeypatch):
     a.deviation = None
     assert runner.guard_test_split(a) == []
     assert runner.guard_test_split(argparse.Namespace(split="dev", backend="openrouter", deviation=None)) == []
+
+
+class Broken(OracleBackend):
+    """Every attempt fails, as a deterministically rejected request would."""
+
+    async def step(self):
+        raise RuntimeError("400 from upstream")
+
+
+async def test_run_is_final_after_the_registered_resume_passes(tmp_path, monkeypatch):
+    from evals.registry import prereg
+
+    monkeypatch.setattr(runner, "make_backend", lambda a, case: Broken(case))
+    out = await runner.main_async(args(tmp_path, retries=0))
+    for _ in range(prereg("runs.resume_passes")):
+        assert not json.loads((out / "config.json").read_text())["final"]
+        await runner.resume_async(out, max_cost=None, concurrency=1, retries=0, retry_delay=0.0)
+    config = json.loads((out / "config.json").read_text())
+    assert config["final"] and config["status"] == "incomplete"
+    assert len(episodes(out)) == len(IDS) * (1 + prereg("runs.resume_passes"))  # bounded re-attempts
+    with pytest.raises(SystemExit, match="final"):
+        await runner.resume_async(out, max_cost=None, concurrency=1)
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["degraded"] and summary["n_missing_episodes"] == len(IDS)
+
+
+async def test_torn_last_line_does_not_swallow_the_next_attempt(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner, "make_backend", lambda a, case: Broken(case))
+    out = await runner.main_async(args(tmp_path, retries=0))
+    with (out / "episodes.jsonl").open("a") as f:
+        f.write('{"case_id": "torn')  # a crash mid-write
+    monkeypatch.setattr(runner, "make_backend", lambda a, case: OracleBackend(case))
+    await runner.resume_async(out, max_cost=None, concurrency=1, retries=0)
+    assert json.loads((out / "config.json").read_text())["status"] == "complete"
+
+
+def test_paid_runs_need_a_cap_within_the_registered_total(monkeypatch):
+    with pytest.raises(SystemExit, match="max-cost"):
+        runner.session_cap("openrouter", None)
+    monkeypatch.setattr(runner, "recorded_spend", lambda *a, **k: 19.5)
+    assert runner.session_cap("openrouter", 4.0) == pytest.approx(0.5)
+    monkeypatch.setattr(runner, "recorded_spend", lambda *a, **k: 20.0)
+    with pytest.raises(SystemExit, match="spent"):
+        runner.session_cap("openrouter", 4.0)
+    assert runner.session_cap("oracle", None) is None
+
+
+def test_split_all_is_guarded_like_test(monkeypatch):
+    monkeypatch.setattr(runner, "git_commit", lambda: ("abc1234", False))
+    monkeypatch.setattr(runner, "head_tags", lambda: [])
+    with pytest.raises(SystemExit, match="prereg-v1"):
+        runner.guard_test_split(argparse.Namespace(split="all", backend="openrouter", deviation=None))

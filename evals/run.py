@@ -77,7 +77,8 @@ def sdk_versions() -> dict[str, str | None]:
 
 def guard_test_split(args: argparse.Namespace) -> list[str]:
     """Model runs on the held-out split only from a clean tree at the pre-registration tag (or a logged deviation)."""
-    if args.split != "test" or args.backend == "oracle":
+    # "all" holds the test cases too, so only the dev split is free of the guard.
+    if args.split == "dev" or args.backend == "oracle":
         return []
     _, dirty = git_commit()
     if dirty:
@@ -123,6 +124,41 @@ def _model_slug(model: str) -> str:
     return model.replace("/", "_")
 
 
+def recorded_spend(results: Path | None = None, pred=None) -> float:
+    """Spend recorded in every run folder under results/ (every attempt), optionally only runs whose config.json
+    matches `pred`. The registered caps are checked against this, so a new invocation can't start a fresh budget."""
+    total = 0.0
+    for cfg in sorted((results or ROOT / "results").glob("*/config.json")):
+        try:
+            c = json.loads(cfg.read_text())
+        except json.JSONDecodeError:
+            continue
+        if pred is not None and not pred(c):
+            continue
+        total += sum(ep.get("cost_usd") or 0.0 for ep in read_episodes(cfg.parent))
+    return total
+
+
+def session_cap(backend: str, max_cost: float | None) -> float | None:
+    """The cap for this session: --max-cost, never more than what is left of the registered total. Paid backends
+    must name a cap."""
+    if backend == "oracle":
+        return max_cost
+    if max_cost is None:
+        raise SystemExit("--max-cost is required for a paid backend (the registered total is "
+                         f"${prereg('budget.total_usd')})")
+    left = prereg("budget.total_usd") - recorded_spend()
+    if left <= 0:
+        raise SystemExit(f"the registered total of ${prereg('budget.total_usd')} is spent "
+                         "(summed from results/*/episodes.jsonl)")
+    return min(max_cost, left)
+
+
+def resume_passes_used(config: dict) -> int:
+    """Sessions after the first that were not cut short by the spending cap."""
+    return sum(1 for s in config.get("sessions", [])[1:] if s.get("status") != "stopped")
+
+
 def _endpoint(args: argparse.Namespace) -> dict | None:
     if args.backend != "openrouter":
         return None
@@ -139,6 +175,13 @@ async def execute(out: Path, config: dict, args: argparse.Namespace) -> Path:
     by_id = {c["id"]: c for c in map(json.loads, cases_file.read_text().splitlines())}
     cases = [by_id[cid] for cid in config["case_ids"]]
     episodes_path = out / "episodes.jsonl"
+    if episodes_path.exists() and episodes_path.stat().st_size:
+        with episodes_path.open("rb") as f:
+            f.seek(-1, 2)
+            torn = f.read(1) != b"\n"
+        if torn:  # a crash mid-write; end the fragment so the next attempt starts on its own line
+            with episodes_path.open("a") as f:
+                f.write("\n")
     previous = read_episodes(out)
     attempts: dict[tuple[str, int], int] = {}
     for ep in previous:
@@ -147,7 +190,7 @@ async def execute(out: Path, config: dict, args: argparse.Namespace) -> Path:
     done = {k for k, ep in final_attempts(previous).items() if ep.get("error") is None}
     todo = [(c, r) for r in range(config["runs"]) for c in cases if (c["id"], r) not in done]
 
-    budget = Budget(args.max_cost)
+    budget = Budget(session_cap(config["backend"], args.max_cost))
     opts = HarnessOptions(max_turns=config["max_turns"], descriptions=config["descriptions"],
                           result_format=config["result_format"], decoys=config["decoys"], budget=budget)
     sem = asyncio.Semaphore(args.concurrency)
@@ -187,11 +230,16 @@ async def execute(out: Path, config: dict, args: argparse.Namespace) -> Path:
     config["status"] = "complete" if remaining == 0 else ("stopped" if budget.exhausted else "incomplete")
     config["remaining_pairs"] = remaining
     config["finished_at"] = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    config.setdefault("sessions", []).append({"started_at": config.get("_session_start"), "pairs_attempted": len(todo),
+    config.setdefault("sessions", []).append({"started_at": config.get("_session_start"), "status": config["status"],
+                                              "pairs_attempted": len(todo),
                                               "spent_usd": round(budget.spent, 6),
                                               "wall_s": round(time.perf_counter() - t0, 1),
                                               "git_commit": "".join(_commit_label())})
     config.pop("_session_start", None)
+    # After the registered resume passes, the integrity failures left are accepted as missing: the run is final,
+    # its missing cases drop out of both arms of every comparison, and it is marked degraded above the threshold.
+    config["final"] = config["status"] == "complete" or (
+        config["status"] != "stopped" and resume_passes_used(config) >= prereg("runs.resume_passes"))
     config["wall_s"] = round(sum(s.get("wall_s", 0) for s in config["sessions"]), 1)
     (out / "config.json").write_text(json.dumps(config, indent=2) + "\n")
     if config["status"] == "stopped":
@@ -250,6 +298,9 @@ async def resume_async(run_dir: Path, *, max_cost: float | None, concurrency: in
         raise SystemExit(f"refusing to resume {run_dir}: {cases_file.name} changed since the run started")
     if not config.get("case_ids"):
         raise SystemExit(f"refusing to resume {run_dir}: config.json has no case_ids (run predates --resume)")
+    if config.get("final"):
+        raise SystemExit(f"refusing to resume {run_dir}: it is final ({config['status']}, "
+                         f"{resume_passes_used(config)} resume passes of {prereg('runs.resume_passes')})")
     args = argparse.Namespace(**{k: config.get(k) for k in RUN_SETTINGS})
     args.max_tokens = args.max_tokens or prereg("runs.max_tokens")
     args.max_cost, args.concurrency, args.deviation = max_cost, concurrency, deviation

@@ -55,6 +55,7 @@ class ModelEntry:
     price_output: float
     price_cache_read: float | None
     reason: str
+    canonical_slug: str | None = None
 
 
 @dataclass(frozen=True)
@@ -63,6 +64,7 @@ class Roster:
     reference: str
     models: tuple[ModelEntry, ...]
     c1_drop_order: tuple[str, ...]
+    c1_dropped: tuple[str, ...] = ()
 
     def get(self, model_id: str) -> ModelEntry | None:
         return next((m for m in self.models if m.id == model_id), None)
@@ -70,6 +72,11 @@ class Roster:
     @property
     def ids(self) -> list[str]:
         return [m.id for m in self.models]
+
+    @property
+    def active_ids(self) -> list[str]:
+        """The roster minus any model dropped by calibration rule C1 (logged in the plan)."""
+        return [m.id for m in self.models if m.id not in self.c1_dropped]
 
     @property
     def ablation_ids(self) -> list[str]:
@@ -83,7 +90,8 @@ def roster() -> Roster:
         ModelEntry(id=m["id"], label=m["label"], role=m["role"], ablation=bool(m["ablation"]), endpoint=m["endpoint"],
                    provider_name=m["provider_name"], quantization=m["quantization"], temperature=m["temperature"],
                    price_input=m["price"]["input"], price_output=m["price"]["output"],
-                   price_cache_read=m["price"].get("cache_read"), reason=m["reason"])
+                   price_cache_read=m["price"].get("cache_read"), reason=m["reason"],
+                   canonical_slug=m.get("canonical_slug"))
         for m in raw["models"])
     return Roster(base_url=raw["base_url"], reference=raw["reference"], models=models,
-                  c1_drop_order=tuple(raw.get("c1_drop_order", [])))
+                  c1_drop_order=tuple(raw.get("c1_drop_order", [])), c1_dropped=tuple(raw.get("c1_dropped") or []))

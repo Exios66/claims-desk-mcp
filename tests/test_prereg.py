@@ -18,8 +18,12 @@ from evals.registry import prereg, prereg_leaves, roster
 # places. A registered value equal to one of these can't be told apart from it by value.
 STRUCTURAL = {0.0, 1.0, 2.0, 4.0}
 # (file, value): a literal that equals a registered number by coincidence, and why it is not that number.
-COINCIDENCES = {("evals/run.py", 8.0): "--concurrency default (not a registered setting; equals rate_limit_base_s)"}
-CHECKED = ["evals/compare.py", "evals/run.py", "agent/backends/openai_compat.py"]
+COINCIDENCES = {
+    ("evals/run.py", 8.0): "--concurrency default (not a registered setting; equals rate_limit_base_s)",
+    ("evals/experiments.py", 8.0): "--concurrency default (not a registered setting; equals rate_limit_base_s)",
+    ("evals/experiments.py", 60.0): "heuristic cost estimate: tokens per case prompt (not a registered setting)",
+}
+CHECKED = ["evals/compare.py", "evals/run.py", "evals/experiments.py", "agent/backends/openai_compat.py"]
 
 
 def test_every_leaf_has_a_value_and_a_reason():

@@ -383,3 +383,48 @@ async def test_model_call_retry_policy():
         await call_with_retry(always_503, sleep=sleep, rng=random.Random(0))
     assert len(waits) == prereg("model_retry.attempts") - 1
     assert max(waits) <= prereg("model_retry.max_s")
+
+
+async def test_limit_and_refusal_stops_are_output_failures():
+    case = first("single_lookup")
+    ep = await run_episode(case, OracleBackend(case), HarnessOptions())
+    assert grade_episode(case, ep)["task_success"]
+    for stop in ("max_tokens", "max_turns", "refusal", "content_filter"):
+        g = grade_episode(case, {**ep, "stop_reason": stop})
+        assert not g["task_success"] and g["output_failure"] and not g["integrity_failure"]
+
+
+async def test_openrouter_error_finish_is_an_integrity_failure():
+    from agent.backends.openai_compat import OpenRouterBackend
+
+    case = first("no_tool")
+    client, _ = _fake_openrouter([_or_response(content="", finish="error")])
+    ep = await run_episode(case, OpenRouterBackend("qwen/qwen3.7-flash", effort="medium", max_tokens=100,
+                                                   client=client), HarnessOptions())
+    assert ep["error_kind"] == "integrity" and grade_episode(case, ep)["integrity_failure"]
+
+
+async def test_openrouter_replays_malformed_arguments_as_an_empty_object():
+    from types import SimpleNamespace as NS
+
+    from agent.backends.openai_compat import OpenRouterBackend
+
+    case = first("single_lookup", lambda c: c["expected_tools"] == ["get_policy"])
+    fn = {"name": "get_policy", "arguments": "{policy_number: oops"}
+    bad = NS(id="call_1", type="function", function=NS(**fn),
+             model_dump=lambda **_: {"id": "call_1", "type": "function", "function": dict(fn)})
+    client, sent = _fake_openrouter([_or_response(tool_calls=[bad], finish="tool_calls"),
+                                     _or_response(content="ANSWER: " + json.dumps(case["answer"]))])
+    ep = await run_episode(case, OpenRouterBackend("qwen/qwen3.7-flash", effort="medium", max_tokens=100,
+                                                   client=client), HarnessOptions())
+    assert ep["error"] is None
+    assert sent[1]["messages"][2]["tool_calls"][0]["function"]["arguments"] == "{}"
+    assert ep["calls"][0]["error_kind"] == "parse" and grade_episode(case, ep)["validation_failures"] == 1
+
+
+def test_client_errors_are_kept_apart():
+    from agent.harness import error_kind
+
+    assert error_kind("BadRequestError: Error code: 400") == "client_error"
+    assert error_kind("APIConnectionError: boom") == "exception"
+    assert error_kind("IntegrityError: served by X") == "integrity"

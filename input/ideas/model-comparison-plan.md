@@ -459,3 +459,35 @@ This repo has no research-project scaffold, so the log lives here.
     its tests shows "family incomplete".
   - The dry-run heuristic in `evals/experiments.py` assumes no prompt caching and puts the test phase at about
     $5.20, inside the planned ≈ $6.8.
+  - From the two-stage review of Tasks 1–2 (spec, then methodological quality):
+    - **Output failures.** A refusal, content-filter, `max_tokens` or `max_turns` stop fails the episode even if
+      an ANSWER line came first. Invalid tool arguments, whether schema-rejected or not valid JSON, are counted as
+      validation failures. They don't fail the episode by themselves: the task is judged on its answer and state.
+      Malformed arguments are replayed to the provider as `{}`, so a model's mistake can't turn into an API error.
+    - **Integrity failures.** An OpenRouter `finish_reason: error` is an integrity failure. Client errors
+      (400/404/422/401/403) stay integrity failures, as the plan says, but are labelled `client_error` and read by
+      hand under C3, because a model's own output can make a request invalid.
+    - **Resume passes are enforced.** After the first session and `runs.resume_passes` (3) resume sessions not cut
+      short by the cap, a run is *final*. Its missing cases drop out of both arms, it is marked degraded above 2%,
+      and the experiment index uses it. Re-attempts are bounded.
+    - **Budget.** Paid runs must name `--max-cost`. Every session is also capped at the registered total minus the
+      spend recorded in `results/*/episodes.jsonl`. `evals.experiments` also caps at the phase cap: dev runs
+      without a tag against `budget.pilot_usd`, test against `budget.test_usd`. Tuning runs (Task 6) use `evals.run`
+      with `--tag tuning` and `--max-cost` at most `budget.tuning_usd`. The worst overshoot is the calls already in
+      flight when the cap is reached (up to `--concurrency`, about $0.25 at the dearest model), plus any call that
+      timed out after being billed; Limitations will say so.
+    - **Guard.** The held-out guard also covers `--split all`, which contains the test cases. A dirty tree is
+      refused even with `--deviation`, because a test run has to be reproducible from a commit.
+    - **Reuse.** An arm is reused only if model, endpoint, settings, `max_turns`, `max_tokens` and the system-prompt
+      hash all match. Test arms must also have been run at `prereg-v1`. Tagged runs (smoke, tuning) are never
+      reused.
+    - **C1 drops** are listed in `c1_dropped` in `evals/models.yaml`. The H1 family is the roster minus that list,
+      so Holm's m is 7 minus the number dropped.
+    - **Majority rule.** With fewer than three complete runs, "pass" is still mean > 0.5, so 1 of 2 is a fail.
+    - **The request body** sends `provider.only` alongside `order`. It is stricter than `order` alone and has the
+      same effect with `allow_fallbacks: false`.
+    - **Endpoints checked** against OpenRouter's public model and endpoint listings on 2026-12-07:
+      - all 8 pinned endpoints exist, and their provider names, quantizations and prices match `evals/models.yaml`;
+      - every one accepts `reasoning` and tools;
+      - temperature is unsupported on Haiku 5.5 and GPT-6 Luna, as registered;
+      - each model's canonical slug (the ID plus a date) is recorded and accepted by the served-model check.

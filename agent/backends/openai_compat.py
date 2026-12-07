@@ -126,6 +126,12 @@ class OpenAICompatBackend:
         entry: dict[str, Any] = {"role": "assistant", "content": msg.content or ""}
         if msg.tool_calls:
             entry["tool_calls"] = [tc.model_dump(exclude_none=True) for tc in msg.tool_calls]
+            for tc, call in zip(entry["tool_calls"], calls, strict=True):
+                if call.parse_error:
+                    # The model's malformed arguments are graded (a validation failure) but replayed as an empty
+                    # object: some providers reject a request whose history holds invalid JSON, which would turn
+                    # a model mistake into an API error.
+                    tc.setdefault("function", {})["arguments"] = "{}"
         reasoning_details = _extra(msg, "reasoning_details")
         if reasoning_details:
             entry["reasoning_details"] = reasoning_details  # replayed unchanged on the next turn
@@ -144,6 +150,8 @@ class OpenAICompatBackend:
         if billed is not None:
             detail["cost_usd"] = float(billed)
         integrity = self.check_served(resp)
+        if choice.finish_reason == "error":
+            integrity = integrity or "the provider ended the response with finish_reason error"
         if integrity:
             detail["integrity_error"] = integrity
         stop = {"tool_calls": "tool_use", "stop": "end_turn", "length": "max_tokens"}.get(choice.finish_reason or "",
@@ -191,6 +199,7 @@ class OpenRouterBackend(OpenAICompatBackend):
         if provider is not None and str(provider).lower() != self.entry.provider_name.lower():
             return f"served by {provider}, pinned to {self.entry.provider_name}"
         served = getattr(resp, "model", None) or ""
-        if served and not served.startswith(self.model.split(":")[0]):
+        accepted = [self.model.split(":")[0]] + ([self.entry.canonical_slug] if self.entry.canonical_slug else [])
+        if served and not any(served.startswith(a) for a in accepted):
             return f"served model {served}, requested {self.model}"
         return None
