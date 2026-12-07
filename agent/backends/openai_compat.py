@@ -126,6 +126,10 @@ class OpenAICompatBackend:
         if cost is not None:
             usage.reported_cost_usd = float(cost)
             usage.cost_reported_calls = 1
+        elif usage.input_tokens or usage.output_tokens:
+            usage.unreported_input_tokens, usage.unreported_output_tokens = usage.input_tokens, usage.output_tokens
+        else:
+            usage.unaccounted_calls = 1  # billed, but neither a cost nor tokens came back
         stop = {"tool_calls": "tool_use", "stop": "end_turn", "length": "max_tokens"}.get(choice.finish_reason or "",
                                                                                          choice.finish_reason or "")
         detail: dict[str, Any] = {}

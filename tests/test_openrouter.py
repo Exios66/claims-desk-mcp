@@ -113,8 +113,16 @@ def test_no_tokens_costs_nothing():
 
 
 def test_call_without_usage_data_is_unknown_cost():
-    usage = {"input_tokens": 0, "output_tokens": 0, "model_calls": 1, "cost_reported_calls": 0}
-    assert episode_cost("qwen/qwen4-35b-a3b", usage) is None
+    usage = {"input_tokens": 1000, "output_tokens": 200, "model_calls": 2, "cost_reported_calls": 0,
+             "unreported_input_tokens": 1000, "unreported_output_tokens": 200, "unaccounted_calls": 1}
+    assert episode_cost("qwen/qwen4-35b-a3b", usage) is None  # one call came back with no usage at all
+
+
+def test_mixed_calls_keep_reported_cost_and_price_the_rest():
+    usage = {"input_tokens": 2000, "output_tokens": 400, "model_calls": 2, "cost_reported_calls": 1,
+             "reported_cost_usd": 0.01, "unreported_input_tokens": 1000, "unreported_output_tokens": 200}
+    assert episode_cost("qwen/qwen4-35b-a3b", usage) == pytest.approx(0.01 + (1000 * 0.06 + 200 * 0.36) / 1e6)
+    assert episode_cost("your/luna-model", usage) is None  # unreported call, no list price
 
 
 @pytest.mark.parametrize("url, expected", [
@@ -169,20 +177,25 @@ def test_report_names_and_colours_openrouter_models():
     assert "GPU" not in titles["cost-vs-success"][1]
 
 
-def _run_args(tmp_path, backend_name: str, *, limit: int, max_cost: float) -> SimpleNamespace:
+def _run_args(tmp_path, backend_name: str, *, limit: int, max_cost: float, concurrency: int = 1) -> SimpleNamespace:
     return SimpleNamespace(
         backend=backend_name, model="unpriced/model", base_url="http://localhost:8000/v1", provider=None,
-        split="dev", runs=1, concurrency=1, effort="", strict=False, descriptions="full", result_format="json",
-        max_turns=3, decoys=False, cases=None, slice="no_tool", limit=limit, tag="", out=str(tmp_path / "run"),
-        max_cost=max_cost)
+        split="dev", runs=1, concurrency=concurrency, effort="", strict=False, descriptions="full",
+        result_format="json", max_turns=3, decoys=False, cases=None, slice="no_tool", limit=limit, tag="",
+        out=str(tmp_path / "run"), max_cost=max_cost)
 
 
-def _patch_backend(monkeypatch, cost: float | None) -> None:
+def _patch_backend(monkeypatch, cost: float | None, delay: float = 0.0) -> None:
     import evals.run as run_mod
+
+    class SlowClient(FakeClient):
+        async def create(self, **kwargs):
+            await asyncio.sleep(delay)
+            return await super().create(**kwargs)
 
     def make(args, case):
         base = OPENROUTER_BASE_URL if args.backend == "openrouter" else args.base_url
-        return OpenAICompatBackend(args.model, base_url=base, client=FakeClient([response("Done.", cost=cost)]))
+        return OpenAICompatBackend(args.model, base_url=base, client=SlowClient([response("Done.", cost=cost)]))
 
     monkeypatch.setattr(run_mod, "make_backend", make)
 
@@ -216,3 +229,20 @@ def test_cap_stops_new_episodes(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="over --max-cost"):
         asyncio.run(main_async(_run_args(tmp_path, "openrouter", limit=5, max_cost=0.015)))
     assert _episodes(tmp_path) == 2
+
+
+def test_in_flight_episodes_finish_and_are_recorded(tmp_path, monkeypatch):
+    from evals.run import main_async
+
+    # Three start together; the first to finish passes the cap, the other two still finish and are recorded,
+    # and nothing new starts.
+    _patch_backend(monkeypatch, cost=0.01, delay=0.05)
+    with pytest.raises(SystemExit, match=r"over --max-cost.*0\.0300 recorded over 3 episodes"):
+        asyncio.run(main_async(_run_args(tmp_path, "openrouter", limit=6, max_cost=0.005, concurrency=3)))
+    assert _episodes(tmp_path) == 3
+
+
+@pytest.mark.parametrize("cap", ["nan", "inf", "0", "-1"])
+def test_spend_cap_must_be_positive_and_finite(cap):
+    r = _run_cli("--backend", "openrouter", "--model", "qwen/qwen4-35b-a3b", "--max-cost", cap)
+    assert r.returncode != 0 and "--max-cost must be a positive number" in r.stderr

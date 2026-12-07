@@ -405,7 +405,8 @@ def section_titles(runs: list[Run]) -> dict[str, tuple[str, str]]:
                                       f"Experiment 1. {cases_phrase(base).capitalize()}, {runs_phrase(base)}.")
         gpu = any(r.config.get("backend") == "openai" for r in base)
         titles["cost-vs-success"] = ("Cost per successful task", "Experiment 1. " + (
-            "The open-weight model's cost is GPU time." if gpu else "Cost as billed for each model call."))
+            "The open-weight model's cost is GPU time." if gpu
+            else "Cost is the provider's reported charge where given, otherwise tokens at list price."))
     return titles
 
 

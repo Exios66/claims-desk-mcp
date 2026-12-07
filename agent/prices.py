@@ -33,16 +33,24 @@ def cost_usd(
 
 
 def episode_cost(model: str, usage: dict[str, Any]) -> float | None:
-    """Cost of one episode: the provider's reported cost when every model call reported one, else the price table.
+    """Cost of one episode: each call's reported cost, plus list-price cost for calls that reported tokens only.
 
-    None means the cost is unknown, which `evals.run` treats as a reason to stop when a spend cap is set.
+    None means the cost is unknown (a call returned neither cost nor tokens, or a call needs a price this table
+    doesn't have), which `evals.run` treats as a reason to stop when a spend cap is set. Backends that don't count
+    calls (the Anthropic one) are priced from their token totals.
     """
-    calls = usage.get("model_calls", 0)
-    if calls and usage.get("cost_reported_calls", 0) == calls:
-        return float(usage.get("reported_cost_usd", 0.0))
+    if usage.get("model_calls", 0):
+        if usage.get("unaccounted_calls", 0):
+            return None
+        total = float(usage.get("reported_cost_usd", 0.0))
+        ui, uo = usage.get("unreported_input_tokens", 0), usage.get("unreported_output_tokens", 0)
+        if ui or uo:
+            fallback = cost_usd(model, ui, uo)
+            if fallback is None:
+                return None
+            total += fallback
+        return total
     if not usage.get("input_tokens") and not usage.get("output_tokens"):
-        # No tokens and no completed call means nothing was billed. A completed call with no usage data
-        # was billed an unknown amount, so the cost is unknown rather than zero.
-        return None if calls else 0.0
+        return 0.0  # no model call completed, so nothing was billed
     return cost_usd(model, usage.get("input_tokens", 0), usage.get("output_tokens", 0),
                     usage.get("cache_read_tokens", 0), usage.get("cache_write_tokens", 0))

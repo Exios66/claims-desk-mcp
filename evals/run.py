@@ -23,6 +23,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import os
 import subprocess
 import sys
@@ -127,6 +128,7 @@ async def main_async(args: argparse.Namespace) -> Path:
     t0 = time.perf_counter()
     spent = 0.0
     stopped = False
+    stop_reason: str | None = None
     # Token-priced backends must know each episode's cost for --max-cost to hold. A self-hosted endpoint
     # (--backend openai, e.g. vLLM on Modal) bills GPU time, not tokens, so its unknown token cost is expected.
     token_priced = args.backend in ("anthropic", "openrouter")
@@ -134,10 +136,10 @@ async def main_async(args: argparse.Namespace) -> Path:
     episodes_path.write_text("")
 
     async def one(case: dict, run: int) -> None:
-        nonlocal done, spent, stopped
+        nonlocal done, spent, stopped, stop_reason
         async with sem:
             # Episodes check the cap before they start, so once it is hit only those already in flight
-            # (at most --concurrency) can still add to the bill.
+            # (at most --concurrency) can still add to the bill. They finish and are recorded before the run exits.
             if stopped:
                 return
             ep = await run_episode(case, make_backend(args, case), opts)
@@ -150,16 +152,19 @@ async def main_async(args: argparse.Namespace) -> Path:
             done += 1
             if ep["cost_usd"] is None and args.max_cost and token_priced:
                 stopped = True
-                raise SystemExit(f"stopping: no cost known for {model} on case {case['id']}, so --max-cost can't "
-                                 "be enforced (add it to agent/prices.py or use a provider that reports cost)")
+                stop_reason = stop_reason or (
+                    f"stopping: no cost known for {model} on case {case['id']}, so --max-cost can't be enforced "
+                    "(add it to agent/prices.py or use a provider that reports cost)")
             spent += ep["cost_usd"] or 0.0
-            if args.max_cost and spent > args.max_cost:
+            if args.max_cost and spent > args.max_cost and not stopped:
                 stopped = True
-                raise SystemExit(f"stopping: spent ${spent:.2f}, over --max-cost ${args.max_cost:.2f}")
+                stop_reason = f"stopping: spent ${spent:.2f}, over --max-cost ${args.max_cost:.2f}"
             if done % 10 == 0 or done == total:
                 print(f"  {done}/{total} episodes, ${spent:.4f}, {time.perf_counter() - t0:.0f}s", flush=True)
 
     await asyncio.gather(*(one(c, r) for r in range(args.runs) for c in cases))
+    if stop_reason:
+        raise SystemExit(f"{stop_reason}; ${spent:.4f} recorded over {done} episodes in {episodes_path}")
     config["finished_at"] = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     config["wall_s"] = round(time.perf_counter() - t0, 1)
     (out / "config.json").write_text(json.dumps(config, indent=2) + "\n")
@@ -198,6 +203,8 @@ def main() -> None:
         args.model = "claude-haiku-5-5"
     if args.backend == "openai" and not args.base_url:
         ap.error("--base-url (or OPEN_WEIGHT_BASE_URL) is required for --backend openai")
+    if args.max_cost is not None and not (math.isfinite(args.max_cost) and args.max_cost > 0):
+        ap.error("--max-cost must be a positive number of dollars")
     if args.backend == "openrouter":
         if not args.max_cost:
             ap.error("--max-cost is required for --backend openrouter")
