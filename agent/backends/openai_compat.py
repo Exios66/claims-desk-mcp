@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 from typing import Any
+from urllib.parse import urlparse
 
 from agent.backends import Step, ToolCall, ToolSpec, Usage
 
@@ -23,7 +24,15 @@ OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 
 def is_openrouter(base_url: str | None) -> bool:
-    return bool(base_url) and "openrouter.ai" in str(base_url)
+    """True only when the URL's host is openrouter.ai or a subdomain of it.
+
+    Matching the parsed host, not a substring, keeps OPENROUTER_API_KEY from going to a host that merely
+    mentions openrouter.ai in its name or path.
+    """
+    if not base_url:
+        return False
+    host = (urlparse(str(base_url)).hostname or "").lower()
+    return host == "openrouter.ai" or host.endswith(".openrouter.ai")
 
 
 def _extra(obj: Any, name: str) -> Any:

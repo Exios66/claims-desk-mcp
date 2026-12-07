@@ -14,7 +14,7 @@ from claims_mcp.config import REPO_ROOT
 
 sys.path.insert(0, str(REPO_ROOT))
 
-from agent.backends.openai_compat import OPENROUTER_BASE_URL, OpenAICompatBackend
+from agent.backends.openai_compat import OPENROUTER_BASE_URL, OpenAICompatBackend, is_openrouter
 from agent.harness import HarnessOptions, run_episode
 from agent.prices import episode_cost
 from evals.grade import grade_episode
@@ -109,6 +109,24 @@ async def test_missing_reported_cost_falls_back_or_is_unknown():
 
 def test_no_tokens_costs_nothing():
     assert episode_cost("your/luna-model", {"input_tokens": 0, "output_tokens": 0}) == 0.0
+
+
+def test_call_without_usage_data_is_unknown_cost():
+    usage = {"input_tokens": 0, "output_tokens": 0, "model_calls": 1, "cost_reported_calls": 0}
+    assert episode_cost("qwen/qwen4-35b-a3b", usage) is None
+
+
+@pytest.mark.parametrize("url, expected", [
+    (OPENROUTER_BASE_URL, True),
+    ("https://eu.openrouter.ai/api/v1", True),
+    ("https://openrouter.ai.evil.example/api/v1", False),
+    ("https://evil.example/openrouter.ai/api/v1", False),
+    ("https://evil.example/?u=openrouter.ai", False),
+    ("http://localhost:8000/v1", False),
+    (None, False),
+])
+def test_openrouter_detection_matches_the_host_only(url, expected):
+    assert is_openrouter(url) is expected
 
 
 def _run_cli(*args: str, key: bool = True) -> subprocess.CompletedProcess:

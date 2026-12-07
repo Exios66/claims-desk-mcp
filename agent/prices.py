@@ -41,6 +41,8 @@ def episode_cost(model: str, usage: dict[str, Any]) -> float | None:
     if calls and usage.get("cost_reported_calls", 0) == calls:
         return float(usage.get("reported_cost_usd", 0.0))
     if not usage.get("input_tokens") and not usage.get("output_tokens"):
-        return 0.0  # no model call completed, so nothing was billed
+        # No tokens and no completed call means nothing was billed. A completed call with no usage data
+        # was billed an unknown amount, so the cost is unknown rather than zero.
+        return None if calls else 0.0
     return cost_usd(model, usage.get("input_tokens", 0), usage.get("output_tokens", 0),
                     usage.get("cache_read_tokens", 0), usage.get("cache_write_tokens", 0))
