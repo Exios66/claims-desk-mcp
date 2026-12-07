@@ -1,19 +1,19 @@
 ---
-title: "Claims-desk tool-use eval: model comparison and three ablations"
+title: "Claims-desk tool-use eval: cost-effective models via OpenRouter, and three ablations"
 type: plan
 created: 2026-12-07
 updated: 2026-12-07
-status: draft            # becomes pre-registered once the user confirms H1–H4 and the decision rules
+status: draft            # becomes pre-registered once the user confirms H1–H4, the roster and the decision rules
 author: mixed
 methodology: quantitative
-design: "docs/eval.md, evals/experiments.py, docs/case-study.qmd (no separate design doc; see Deviations Log D0)"
+design: "docs/eval.md, evals/experiments.py, docs/case-study.qmd; statistics and record-keeping ported from mailroom-dojo (see Deviations Log D0, D1)"
 freeze:
-  git_tag: null          # set in Task 7 (prereg-v1)
+  git_tag: null          # set in Task 8 (prereg-v1)
   git_commit: null
   test_cases_sha256: null
   dev_cases_sha256: null
-  anthropic_sdk: null
-  mcp_sdk: null
+  prereg_yaml_sha256: null
+  models_yaml_sha256: null
 ---
 
 # Claims-desk tool-use eval: research plan
@@ -21,45 +21,51 @@ freeze:
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `research-superpowers:executing-research-plan` to run this plan
 > task by task. Tasks use checkbox (`- [ ]`) syntax.
 
-**Research question:** On a realistic system-of-record MCP server, how do Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5
-differ in tool-use success, and how much do tool descriptions, toolbox size and result format change that success?
+**Research question:** On a realistic system-of-record MCP server, can low-cost models served through OpenRouter
+match a Claude reference model (Claude Haiku 5.5) on tool-use success, and how much do tool descriptions, toolbox
+size and result format change that success?
 
 **Hypotheses (pre-registered, immutable once `status: pre-registered`):** H1–H4 under
 [Confirmatory hypotheses](#confirmatory-hypotheses).
 
-**Falsification criteria:** the three-outcome rule under [Decision rule](#decision-rule), applied per hypothesis
-test.
+**Falsification criteria:** the decision rules under [Decision rules](#decision-rules), applied per test.
 
-**Stop criterion:** fixed sample. Every confirmatory arm runs all 102 test cases × 3 runs once. No optional stopping,
-no extra runs or cases after any test-split result is seen. Incomplete episodes (API or harness errors) are re-run
-until complete; that is a re-attempt of the same episode, not added sample.
+**Stop criterion:** fixed sample. Each confirmatory arm runs all 102 test cases × 3 runs once. No optional stopping,
+and no extra runs or cases after any test-split result is seen. An episode lost to an API or harness error is
+re-attempted until it completes; that re-attempts the same episode and adds no sample.
 
-**Method:** Each arm runs the real MCP server in memory against a fresh database copy for each episode, with a
-manual tool-use loop and code-only grading (`docs/eval.md`). Arms answer the same cases, so arms are compared with
-paired tests over cases: per-case success averaged over runs, a paired bootstrap CI and a sign-flip randomization
-p-value, with Holm correction within each hypothesis family.
+**Method:** Each episode runs the real MCP server in memory on a fresh database copy, with a manual tool-use loop.
+Every model is reached through OpenRouter's OpenAI-compatible API, pinned to one provider. Grading is
+deterministic code only: no LLM judge (see D1). Arms answer the same cases, so they are compared with paired
+statistics ported from mailroom-dojo (`statistics/paired.py`). Each comparison gets a paired percentile bootstrap of
+the per-case difference and an exact McNemar test on per-case pass/fail flips. The noise floor comes from the three
+replicate runs.
 
-**Output target:** case study (`docs/case-study.qmd`, Results and Limitations sections). **Language:** en.
+**Output target:** case study (`docs/case-study.qmd`, Results and Limitations). **Language:** en.
+**Budget:** hard cap **$20 total, billed** (OpenRouter's reported cost, not a token estimate). Planned spend about
+$10; see [Budget](#budget).
 
 ---
 
-## Why this plan exists: calibration before spend
+## Calibration before spend
 
-The goal is to settle now every decision that doesn't need live data, so the only changes after seeing results are
-the ones the spend itself reveals. Decisions fall into three groups.
+Every decision that doesn't need live data is settled at sign-off, so that after the freeze the only changes are the
+ones the spend itself reveals.
 
-1. **Frozen now, at sign-off:** hypotheses, primary metrics, unit of analysis, statistical tests, multiplicity
-   correction, decision thresholds, exclusion rules, sample size, model IDs and request settings.
-2. **Calibration parameters only live spend can reveal:** listed as C1–C8, each with a pre-written update rule. They
-   are measured on the **dev split only** (Task 5), applied by those rules, and frozen at the `prereg-v1` tag
-   (Task 7), before any test-split episode runs.
-3. **Anything else** found after the freeze is a deviation: logged below, and any affected result is reported as
+1. **Frozen at sign-off:** hypotheses, model roster and pinned providers, primary metrics, unit of analysis, tests,
+   decision thresholds, exclusion rules, sample size and request settings. All numbers live in one registry,
+   `evals/prereg.yaml`, each with a `reason`. This follows mailroom-dojo's threshold registry
+   (`config/thresholds.yaml`).
+2. **Calibration parameters only spend can reveal:** C1–C9 below, each with an update rule written now. They are
+   measured on the **dev split only**, applied by rule, and frozen at the `prereg-v1` tag before any test episode
+   runs.
+3. **Anything found after the freeze** is a deviation, logged below; any result it touches is reported as
    exploratory.
 
 ### Power, computed before data
 
-Simulated minimum detectable effect (80% power) for a paired difference in per-case success, 3 runs per case, with
-case-level heterogeneity typical of tool-use evals (Beta-distributed case difficulty, effect on the logit scale):
+Simulated minimum detectable effect (80% power) for a paired difference in per-case success, with 3 runs per case
+and Beta-distributed case difficulty:
 
 | Comparison set | Cases | Baseline 60% | Baseline 80% | Baseline 90% |
 |---|---:|---:|---:|---:|
@@ -67,158 +73,252 @@ case-level heterogeneity typical of tool-use evals (Beta-distributed case diffic
 | Tool-using test cases | 82 | 10.1 pp | 8.2 pp | 6.1 pp |
 | multi_step slice only | 20 | 19.8 pp | 16.0 pp | 11.7 pp |
 
-(α = .05 two-sided; with a Holm step at α = .025 add about 0.6–1.8 pp.) **Consequence:** the design's original
-experiment 4 metric (multi-step slice, 20 cases) can only detect effects of roughly 16–20 pp, so H4's primary metric
-moves to all tool-using cases, and the multi-step slice becomes a pre-specified secondary (sign-off question Q2).
-Effects smaller than about 8 pp will usually come out *inconclusive*, and the case study must say so rather than
-read a non-significant difference as "no effect".
+Two consequences:
+
+- **H4's primary metric uses all 82 tool-using cases** (confirmed at sign-off), because the multi-step slice alone can
+  only detect effects of about 16–20 pp.
+- **H1's non-inferiority margin is set to what 102 cases can resolve.** The 95% CI half-width at an 80% baseline is
+  about 5 pp. If two models are truly equal, a −2 pp margin (mailroom-dojo's cost-change margin) would be met about
+  11% of the time, −5 pp about 47%, and **−8 pp about 86%**. The plan uses −8 pp (sign-off question Q2).
+
+Differences smaller than these come out *inconclusive*. The case study says so, rather than reading them as "no
+difference".
+
+## Model roster (pinned; recorded in `evals/models.yaml`)
+
+Pinning rule, frozen: use the model's own provider when OpenRouter offers one with tool support, otherwise the
+highest-precision provider (bf16 before fp8; never fp4 or int4). Send `allow_fallbacks: false` and
+`require_parameters: true`. Use dated model IDs only, never a `~…-latest` alias. Prices below are OpenRouter list
+prices for the pinned endpoint (USD per million tokens, read 2026-12-07). The test-arm estimate uses the heuristic
+token count (±50%, before reasoning tokens).
+
+| Role | Model ID | Pinned provider (quantization) | In / out | Temperature | Test arm est. |
+|---|---|---|---|---|---:|
+| Reference | `anthropic/claude-haiku-5.5` | Anthropic | 0.10 / 0.50 | not accepted (default) | $0.49 |
+| Ablations + H1 | `qwen/qwen3.7-flash` | Alibaba (only endpoint) | 0.03 / 0.13 | 0 | $0.14 |
+| H1 | `openai/gpt-6-luna` | OpenAI | 0.05 / list | not accepted (default) | ≈ $0.40 |
+| H1 | `z-ai/glm-5.3-flash` | Z.AI (fp8) | 0.15 / 0.50 | 0 | $0.65 |
+| H1 | `deepseek/deepseek-v4.1-flash-1017` | DeepSeek | 0.30 / 1.20 | 0 | $1.37 |
+| H1 | `google/gemma-4-26b-a4b-it` | Google | 0.15 / 0.60 | 0 | $0.69 |
+| H1 | `nvidia/nemotron-3.5-lightning` | DeepInfra (bf16) | 0.06 / 0.16 | 0 | $0.25 |
+| H1 | `mistralai/mistral-small-2603` | Mistral (only endpoint) | 0.15 / 0.60 | 0 | $0.69 |
+
+Two consequences of pinning:
+
+- Pinning to first-party providers costs more than OpenRouter's cheapest route. DeepSeek's own endpoint is about 15×
+  the cheapest fp4 host. This is deliberate: a 4-bit host would measure the host's quantization, not the model.
+  Secondary outcome S5 also reports each model's cheapest-route list price, for context only.
+- The Anthropic and OpenAI endpoints reject a temperature setting, so they run at default sampling while the others
+  run at mailroom-dojo's default of temperature 0. The replicate noise floor absorbs the difference, and Limitations
+  reports it.
+
+## Request settings (frozen)
+
+- **Effort:** `reasoning: {effort: "medium"}` (OpenRouter's unified parameter) for every model.
+- **Tool calls:** `tool_choice: "auto"`, with no forced tool use and no parallel-call setting changed.
+- **Billing record:** `usage: {include: true}`, so every response records billed cost.
+- **Limits and caching:** `max_tokens` 16,000 and `max_turns` 15, unless C4 changes them before the freeze. Prompt
+  caching is left to providers' automatic behaviour; no cache markers are sent.
+- **Prompt:** system prompt and ANSWER-line vocabulary as in `agent/harness.py` at the freeze. The prompt's sha256 is
+  recorded per run.
+- **Recorded per turn:** the served model ID and provider name as OpenRouter returns them, usage including reasoning
+  and cached tokens, billed cost, latency and finish reason (mailroom-dojo `ModelResponse`).
+- **Retries:** 5 attempts; base wait 1 s (8 s on a rate limit); maximum 60 s; jitter 0.3; `retry-after` honoured
+  (mailroom-dojo `retry.py`).
+- **Budget check:** before every model call, against the running billed total.
 
 ## Confirmatory hypotheses
 
-All on the **test split** (102 cases), Claude models only, request settings as frozen below. The primary metric is
-`task_success` from `evals/grade.py`: the ANSWER line matches every expected key, the database ends in the expected
-state, no forbidden tool was called, and no tool was called on a no-tool case. Unit of analysis: the case, with its
-3 runs averaged.
+All on the **test split** (102 cases). Primary metric `task_success` (`evals/grade.py`): the ANSWER line matches
+every expected key, the database ends in the expected state, no forbidden tool was called, and no tool was called on
+a no-tool case. Unit of analysis: the case. Each case is scored as the mean of its 3 runs for the bootstrap, and as
+pass/fail by majority (≥ 2 of 3) for McNemar.
 
 | ID | Family (Holm within) | Prediction | Primary metric | Case set | Tests |
 |---|---|---|---|---|---:|
-| H1 | model tier | Sonnet > Haiku; Opus > Sonnet; Opus > Haiku | task_success | all 102 | 3 |
-| H2 | descriptions | full > one-line, for Haiku and for Sonnet | task_success | all 102 | 2 |
-| H3 | toolbox size | 8 tools > 25 tools (17 decoys), for Haiku and for Sonnet | first_tool_correct | 82 tool-using | 2 |
-| H4 | result format | JSON > prose results, for Haiku and for Sonnet | task_success | 82 tool-using | 2 |
+| H1 | cost-effective vs reference | each of the 7 roster models is **non-inferior** to Claude Haiku 5.5 (margin −8 pp) | task_success | all 102 | 7 |
+| H2 | descriptions | full > one-line descriptions, on Qwen3.7-Flash and on Haiku 5.5 | task_success | all 102 | 2 |
+| H3 | toolbox size | 8 tools > 25 tools (17 decoys), on Qwen3.7-Flash and on Haiku 5.5 | first_tool_correct | 82 tool-using | 2 |
+| H4 | result format | JSON > prose tool results, on Qwen3.7-Flash and on Haiku 5.5 | task_success | 82 tool-using | 2 |
 
-### Decision rule
+H2–H4 each test two models from different providers, following mailroom-dojo's rule that a change must hold on at
+least two worker models from different providers.
 
-For each test, Δ = predicted-better arm minus the other arm (percentage points of per-case success).
-SESOI (smallest effect size of interest) = **5 pp**.
+### Decision rules
 
-- **Supported:** Δ > 0 and Holm-adjusted two-sided sign-flip p < .05.
-- **Refuted:** the 95% paired-bootstrap CI for Δ lies entirely below +5 pp. Either an effect of interest in the
-  predicted direction is ruled out, or the effect goes the other way.
-- **Inconclusive:** neither. Reported with its CI and the MDE above, never as "no difference".
+Notation: Δ is the arm predicted better minus the other arm, in percentage points of per-case success. CI is the
+95% paired percentile bootstrap: 2,000 resamples of cases, seed 42, cases paired by ID (mailroom-dojo
+`paired_bootstrap_delta`). p is the exact two-sided McNemar test on per-case pass/fail flips. Holm correction is
+applied to p within each family; mailroom-dojo has none, and it is added here because H1 has 7 tests. The noise
+floor (NF) of a comparison is the larger of the two arms' replicate swings. An arm's replicate swing is the largest
+|difference in mean case success| between any two of its three runs.
 
-A hypothesis with two or three tests (one per model or pair) is reported per test, not pooled. Precision: 10,000
-bootstrap resamples and 10,000 sign flips, seed 0, resampling cases.
+**Superiority tests (H2, H3, H4):**
+- **Supported:** CI lower bound > max(0, NF) **and** Holm-adjusted p < .05. This is mailroom-dojo's keep rule with
+  multiplicity added.
+- **Refuted:** CI upper bound < +5 pp, the smallest effect of interest. Either an effect of interest is ruled out or
+  the effect goes the other way.
+- **Inconclusive:** neither.
 
-**Ceiling rule (pre-registered; it uses pilot data, decided now):** if a model's baseline arm scores ≥ 95% on that
-hypothesis's primary metric in the dev pilot (Task 5), that model's test for that hypothesis is pre-declared
-*ceiling-limited*. It still runs and is still reported, but a non-supported result is labelled ceiling-limited, not
-refuted.
+**Non-inferiority tests (H1):**
+- **Non-inferior:** CI lower bound > −8 pp.
+- **Inferior:** CI upper bound < 0 **and** Holm-adjusted p < .05.
+- **Inconclusive:** neither.
+- Also reported, without a decision: whether the model is superior (CI lower bound > max(0, NF)).
 
-### Secondary outcomes (pre-specified; reported with 95% CIs, no hypothesis tests, no Holm)
+**Ceiling rule (uses pilot data; decided now):** if Haiku 5.5 or Qwen3.7-Flash scores ≥ 95% on a hypothesis's
+primary metric in the dev pilot, that model's superiority test for H2–H4 is pre-declared *ceiling-limited*. It is
+still run and reported, but a result other than "supported" is labelled ceiling-limited, not refuted.
 
-S1. Every metric in `evals/grade.py` METRICS for each arm: first_tool_correct, sequence_correct, args_exact,
-args_field_accuracy, answer_correct, clarification rate (ambiguity), over-clarification, over-calling (no_tool),
-faked change (confirmation), redundant calls, calls per task. Plus refusal precision and recall, and the
-validation-failure rate.
-S2. H4 on the multi_step slice alone (the design's original metric), reported with its MDE.
-S3. H3 on task_success, and on over-calling in the no_tool slice.
-S4. Per-slice task success for each arm.
-S5. Cost per completed task and per successful task, including discarded-attempt spend, shown separately.
-S6. Latency p50 and p95 per arm.
+### Secondary outcomes (pre-specified; 95% CIs, no decisions, no Holm)
 
-Everything else (error-type breakdowns, transcript reading, the open-weight model, effort levels other than medium)
-is **exploratory** and labelled that way.
+- **S1.** Every metric in `evals/grade.py` METRICS, for every arm.
+- **S2.** H4 on the multi_step slice alone, shown with its MDE.
+- **S3.** H3 on task_success, and on over-calling in the no_tool slice.
+- **S4.** Per-slice task success for every arm.
+- **S5.** Cost: billed cost per completed task and per successful task for every arm, with spend on discarded
+  attempts shown separately. Also each model's cost ratio to Haiku 5.5 and its cheapest-route list price.
+- **S6.** Latency p50 and p95 per arm.
+- **S7.** Each arm's replicate swing.
 
-### Exclusions and missing data
+Following mailroom-dojo's denominator rule, rates whose denominator the run itself sets get no paired test, only a
+CI. These are calls per task, validation failures per call, and refusal precision and recall.
 
-- An **incomplete episode** is one that ended in an API or harness exception (`error` set in `episodes.jsonl`). It
-  is retried up to 2 times in the run, then by `--resume` until none remain or 3 resume passes have run. Every
-  attempt stays in `episodes.jsonl` and its spend counts toward cost.
-- An episode that **completes** is graded as is, including `stop_reason: refusal`, `max_tokens` and `max_turns`.
-  Those are model behaviour, scored as failures and counted separately in S1.
-- Per comparison, a case is included if it has at least one complete run in both arms. If more than 2% of an arm's
-  episodes are still incomplete after the resume passes, the arm is marked *degraded* in every table and a deviation
-  is logged.
+Everything else is **exploratory** and labelled that way: error-type breakdowns, transcript reading, settings other
+than these, and the ablations on other models.
 
-### Frozen request settings
+### Exclusions and missing data (mailroom-dojo "an error is a zero" / "integrity excluded from both")
 
-Model IDs `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5` (first-party API). Effort `medium` for every
-model, set explicitly. Thinking left at the model default, which is adaptive. `tool_choice: auto`. Top-level prompt
-caching. No server-side refusal fallback. `max_tokens` 16,000, `max_turns` 15 (unless changed by C4 before the
-freeze). Strict tool schemas off. System prompt and ANSWER-line vocabulary as in `agent/harness.py` at the freeze
-commit. Known caveat, reported in Limitations: effort levels are calibrated per model, so `medium` is the same
-setting but not the same depth of reasoning across models.
+- **Integrity failures (excluded, never scored):** API or harness exceptions (`error` set), and a served model or
+  provider that differs from the pinned one. They are re-attempted: up to 2 times within the run, then by `--resume`
+  for up to 3 passes. Every attempt stays in `episodes.jsonl`, and its billed cost counts. A case still missing in
+  either arm is excluded from **both** arms of that comparison.
+- **Output failures (scored as failures, counted):** a missing or unparseable ANSWER line; invalid tool arguments;
+  `refusal`, `max_tokens` or `max_turns` stops.
+- **Degraded arm:** more than 2% of an arm's episodes still integrity failures after resume. The arm is marked
+  *degraded* in every table and a deviation is logged.
 
-## Calibration parameters (dev pilot only; each with a pre-written update rule)
+## Calibration parameters (dev only; update rules written now)
 
-| ID | Parameter | Measured in Task 5 as | Update rule (applied in Task 6, to every arm alike) |
+| ID | Parameter | Measured as | Update rule (applied to every arm alike) |
 |---|---|---|---|
-| C1 | cost per arm | measured tokens per episode → `python -m evals.experiments` estimate for test | If the test estimate fits the budget, proceed. If not, stop and return to the user before spending; any arm dropped is a deviation. Arms are never cut silently. |
-| C2 | concurrency | 429s and retry-after counts | Lower `--concurrency` until arms complete with < 1% incomplete. Doesn't affect results. |
-| C3 | incomplete-episode rate | `incomplete_episodes` in each pilot summary | If > 2% in any arm, find the cause (bug versus API) and fix bugs before the freeze. |
-| C4 | `max_tokens` / `max_turns` | share of episodes stopping at `max_tokens` or `max_turns` | If > 1% in any arm, raise the limit for all arms (16k → 32k with streaming; 15 → 25 turns). |
-| C5 | ANSWER-line format | `answer_parsed` per arm | If < 97% in any arm and the cause is format (not behaviour), one revision of the ANSWER instruction is allowed, applied to all arms. No second revision. |
-| C6 | refusal stops | episodes with `stop_reason: refusal` | Can't be changed (no fallback, by design). If > 2% for a model, it is reported in Limitations with the categories. |
-| C7 | ceiling | baseline arm ≥ 95% on a primary metric | Marks that model's test ceiling-limited (see Ceiling rule). |
-| C8 | wall time per arm | `wall_s` | Used only to cost the optional open-weight arm. |
+| C1 | billed cost | billed cost per episode per arm in the pilot | Project test spend from billed cost. If the projection is above $12, drop H1 models in this order until it fits: DeepSeek, Mistral, Gemma, GLM. Ablation arms are never dropped. Each drop is logged. |
+| C2 | cost truth | billed cost compared with the token estimate | Report the ratio. mailroom-dojo saw 1.8–1.9×. Budget checks always use billed cost. |
+| C3 | integrity failures | share of episodes per arm, by cause | If above 2%: a fixable cause (our bug, or a pinned provider that rejects a parameter) is fixed. An unusable pinned provider is replaced by the next provider under the pinning rule; the swap is logged. |
+| C4 | `max_tokens` / `max_turns` | share of episodes stopping on either | If above 1% in any arm, raise the limit for all arms (16k → 32k; 15 → 25 turns). |
+| C5 | ANSWER-line format | `answer_parsed` per arm | If below 97% in any arm and the cause is format, one revision of the ANSWER instruction, applied to all arms. No second revision. |
+| C6 | refusals | episodes stopping as refusals | Not changeable. Above 2% for a model goes in Limitations. |
+| C7 | ceiling | Haiku 5.5 or Qwen3.7-Flash ≥ 95% on a primary metric | Marks that superiority test ceiling-limited. |
+| C8 | concurrency | rate-limit responses | Lower `--concurrency` until integrity failures are below 1%. Doesn't affect results. |
+| C9 | description tuning | see Task 6 | One round only, under the admission rule there. |
 
-**Not calibrated on the pilot (the post-hoc risks this plan rules out):** tool descriptions, tool schemas, the case
-set, grading rules, metric definitions and the effort level. The dev split was designed for tuning descriptions; this
-plan **does not tune descriptions** (sign-off question Q3), so experiment 2 compares the descriptions as they
-stand today.
+**Never calibrated on the pilot:** tool schemas, the case set, grading rules, metric definitions, effort level,
+roster and pinning (except C1 drops and C3 swaps), and the one-line descriptions.
 
 ## Data sources
 
-- `evals/cases/test.jsonl`: 102 held-out cases. On disk; sha256 recorded at the freeze. Not run by any model before
-  Task 8.
-- `evals/cases/dev.jsonl`: 98 cases. On disk; used only for the smoke test and pilot (Tasks 4–5).
-- `data/claims.db`: synthetic system of record. On disk; reproducibility checked by `make data-check`.
-- `evals/cases/review.md`: the hand-review sheet for all 200 cases. 0 of 200 reviewed so far.
-- Anthropic API: needs a credential saved to this environment. Not configured yet.
-- Optional: Qwen3-8B on Modal (`deploy/modal_llm.py`). Not deployed; exploratory only.
+- `evals/cases/test.jsonl`: 102 held-out cases. On disk; sha256 recorded at the freeze. Run once, in Task 9.
+- `evals/cases/dev.jsonl`: 98 cases, for the smoke test, pilot and description tuning (Tasks 4–6).
+- `data/claims.db`: synthetic system of record. On disk.
+- `evals/cases/review.md`: hand review of all 200 cases. 0 of 200 reviewed so far.
+- OpenRouter: needs a credential saved to this environment. Reachable from here; not yet configured.
+- `evals/models.yaml` and `evals/prereg.yaml`: written in Task 1, frozen in Task 8.
 
 ## Budget
 
-Heuristic estimates (±50%): smoke test ≤ $0.10, dev pilot ≈ $13, test runs ≈ $39. Proposed hard caps: pilot
-`--max-cost 20`, test `--max-cost 60`, **total cap $80** (sign-off question Q4). C1 replaces the test estimate
-with measured tokens before any test spend.
+Heuristic billed estimates (±50%, before reasoning tokens):
+
+| Item | Estimate |
+|---|---:|
+| Smoke test | < $0.05 |
+| Dev pilot, 13 arms × 98 cases × 1 run | ≈ $2.5 |
+| Description-tuning check, 2 models × 98 cases × 3 runs | ≈ $0.7 |
+| Test: 8 baseline arms + 6 ablation arms, 3 runs each | ≈ $6.8 |
+| **Planned total** | **≈ $10** |
+
+Hard caps:
+- Pilot `--max-cost 4`.
+- Tuning check `--max-cost 1.5`.
+- Test `--max-cost 12`.
+- **Total $20, billed.** If C1 still projects above $12 after its drops, work stops and returns to the user before any
+  test spend.
 
 ## Sign-off questions
 
-Pre-registration needs an explicit answer to each; the plan text above already reflects the recommended answer.
-
-- **Q1.** Are H1–H4 and the decision rule (SESOI 5 pp, Holm within family, the ceiling rule) confirmed as written?
-- **Q2.** H4's primary metric: all 82 tool-using cases (recommended, MDE about 8 pp), or the multi_step slice as
-  originally designed (MDE about 16–20 pp)?
-- **Q3.** Use the dev split for calibration only (recommended), or also for one round of description tuning before
-  the freeze?
-- **Q4.** Total spend cap: $80 (pilot $20 + test $60), or a different figure?
+- **Q1.** Confirm H1–H4 and the decision rules above: mailroom-dojo's keep rule (CI lower bound above the noise
+  floor), McNemar with Holm within each family, a 5 pp smallest effect of interest, and the ceiling rule.
+- **Q2.** H1's non-inferiority margin: −8 pp (recommended; about 86% power if equal), or −5 pp (about 47%)?
+- **Q3.** Roster: the 8 models above, or a change? Changing it changes H1's test count and the Holm family.
+- **Q4.** Ablation models: Qwen3.7-Flash and Claude Haiku 5.5 (recommended: cheapest plus reference, two
+  providers), or another pair?
 
 ## Tasks
 
-### Task 1: Finish the analysis infrastructure (no spend)
+### Task 1: Analysis infrastructure (no spend)
 **Files:** `agent/prices.py`, `evals/grade.py`, `evals/run.py`, `evals/experiments.py`, `evals/compare.py`,
-`evals/report.py`, `tests/test_eval.py`, `tests/test_runner.py`, `tests/test_compare.py`, `tests/test_report.py`
+`evals/report.py`, `evals/prereg.yaml`, `tests/test_eval.py`, `tests/test_runner.py`, `tests/test_compare.py`,
+`tests/test_report.py`
 
-- [x] Per-model cache-read prices (Opus 5.5 $0.20, Sonnet 5.5 $0.10, Haiku 5.5 $0.01 per MTok) in `agent/prices.py`
-- [ ] `grade.py`: grade the last complete attempt per (case, run); mark incomplete; metrics exclude incomplete;
-      total cost includes every attempt; summary gains `complete`, `incomplete_episodes`, `n_missing_episodes`
-- [ ] `run.py`: per-episode retries (`--retries 2`, backoff); every attempt appended with an `attempt` index
-- [ ] `run.py`: `--max-cost` stops cleanly (no new episodes start; folder graded and marked `status: stopped`)
-- [ ] `run.py`: `--resume <dir>` runs only missing or incomplete (case, run) pairs; refuses if the case file's sha256
-      changed; selected case IDs stored in `config.json`
-- [ ] `experiments.py`: reuse only complete runs; resume partial runs with a matching key; estimate cost for the
-      remaining share only; stop the sequence when a run stops on cost
-- [ ] `compare.py`: paired bootstrap CI and sign-flip p over cases common to both arms; Holm within a family; the
-      three-outcome decision with SESOI 5 pp; the ceiling flag; CLI `python -m evals.compare A B --metric ...`
-- [ ] `report.py`: confirmatory table (H1–H4: Δ, 95% CI, raw and Holm p, decision) written to
-      `docs/figures/confirmatory.md` and included in the results section; degraded and ceiling labels shown
-- [ ] Tests: retry then success is graded on the success; cost stop then resume completes the run with no duplicate
-      (case, run); compare gives Δ = 0 and p = 1 on identical runs and the right sign on a known shift; Holm order
+- [x] Per-model cache-read prices for the direct Anthropic path (`agent/prices.py`)
+- [ ] `evals/prereg.yaml`: every number in this plan (SESOI, NI margin, n_boot 2000, seed 42, alpha, majority rule,
+      caps, C-rule thresholds, retry policy), each with a `reason`. A test fails if `compare.py` or `run.py` uses a
+      numeric literal for any of them.
+- [ ] `grade.py`:
+  - grade the last complete attempt per (case, run);
+  - integrity failures are excluded from the metrics; output failures score as failures;
+  - total cost sums every attempt's billed cost;
+  - the summary gains `complete`, `integrity_failures`, `n_missing_episodes` and `replicate_swing`.
+- [ ] `run.py` retries: per-episode retries with every attempt appended under an `attempt` index.
+- [ ] `run.py` budget: `--max-cost` is checked before every model call and stops cleanly (`status: stopped`).
+- [ ] `run.py` resume: `--resume <dir>` refuses if the case file's sha changed, and the selected case IDs are stored
+      in `config.json`.
+- [ ] `experiments.py`:
+  - generalised to the roster in `evals/models.yaml`;
+  - reuses only complete runs and resumes partial ones;
+  - estimates only the remaining share;
+  - stops the sequence when a run stops on cost.
+- [ ] `compare.py`:
+  - paired percentile bootstrap (mailroom-dojo indexing: `lo = round(α/2·B) − 1`, `hi = round((1 − α/2)·B) − 1`);
+  - exact McNemar on majority pass/fail; Holm within a family;
+  - noise floor from replicate swings;
+  - the decision rules for superiority and non-inferiority, and the ceiling flag;
+  - excludes from both arms any case that is an integrity failure in either;
+  - CLI `python -m evals.compare A B --metric ...`.
+- [ ] `report.py`:
+  - confirmatory table (test, Δ, CI, NF, raw and Holm p, decision) in `docs/figures/confirmatory.md`, included in
+    the results section;
+  - labels for degraded and ceiling-limited results;
+  - roster colours for the OpenRouter models.
+- [ ] Tests:
+  - retry-then-success is graded on the success;
+  - a cost stop followed by resume completes with no duplicate (case, run);
+  - compare gives Δ = 0 and p = 1 on identical runs and the right sign on a known shift;
+  - the percentile indices match mailroom-dojo's;
+  - Holm order; NI decision boundaries;
+  - integrity exclusion applies to both arms.
 - [ ] `make ci-fast` green
 
-### Task 2: Pre-registration guards (no spend)
-**Files:** `evals/run.py`, `agent/harness.py`, `tests/test_runner.py`
+### Task 2: OpenRouter backend and record-keeping (no spend)
+**Files:** `agent/backends/openai_compat.py`, `evals/models.yaml`, `evals/run.py`, `agent/harness.py`,
+`tests/test_eval.py`
 
-- [ ] `run.py` refuses `--split test` on a dirty working tree (no override flag) and records the SDK versions
-      (`anthropic`, `mcp`) and Python version in `config.json`
-- [ ] `run.py` with `--split test` refuses to start unless `HEAD` carries the `prereg-v1` tag (override only by
-      logging a deviation, through `--deviation "<text>"`, which is written into `config.json`)
-- [ ] Harness records `response.model` per turn, so a served-model change is visible in the data
+- [ ] `evals/models.yaml`: the roster table above (ID, pinned provider, quantization, temperature support, list
+      prices read 2026-12-07, reason).
+- [ ] Backend request body:
+  - `extra_body` with `provider {order: [pinned], allow_fallbacks: false, require_parameters: true}`, plus
+    `reasoning {effort}` and `usage {include: true}`;
+  - temperature 0 only where `models.yaml` says it's accepted.
+- [ ] Backend records per turn: served `model`, `provider`, billed `usage.cost`, and reasoning and cached tokens.
+      The harness flags a served model or provider mismatch as an integrity failure.
+- [ ] Episode cost uses billed cost when present, else list price × tokens (marked `estimated`).
+- [ ] `run.py`:
+  - records the prompt sha256, SDK versions and Python version;
+  - refuses `--split test` on a dirty tree or without the `prereg-v1` tag (override only with
+    `--deviation "<text>"`, written into `config.json`).
+- [ ] Test with a fake OpenAI client: request body shape, cost taken from billed usage, mismatch flagged.
 - [ ] `make ci-fast` green
 
-### Task 3: Hand-review the 200 cases (user or a second person; no spend)
+### Task 3: Hand-review the 200 cases (you or a second person; no spend)
 **Files:** `evals/cases/review.md`
 
 - [ ] single_lookup (40) and distractor (10)
@@ -226,82 +326,113 @@ Pre-registration needs an explicit answer to each; the plan text above already r
 - [ ] multi_step (40)
 - [ ] ambiguity (20) and no_tool (15)
 - [ ] permission (25) and confirmation (15)
-- [ ] Any disagreement is fixed in `evals/build_cases.py` (never by hand-editing the JSONL), then `make cases-check`
-      is green. Every fix is listed in the Deviations Log only if it lands after sign-off.
+- [ ] Fixes go in `evals/build_cases.py`, never into the JSONL by hand; `make cases-check` green
 
-### Task 4: Credential and smoke test (≤ $0.10)
-**Files:** `results/<stamp>-claude-haiku-5-5-dev-smoke/`
+### Task 4: Credential and smoke test (< $0.05)
+**Files:** `results/*-dev-smoke/`
 
-- [ ] Save the Anthropic credential to this environment (secure form; never pasted in chat)
-- [ ] `python -m evals.run --model claude-haiku-5-5 --split dev --limit 10 --max-cost 0.5 --tag smoke`
-- [ ] Check: no 4xx errors, cache reads > 0 from turn 2, `answer_parsed` ≥ 9/10, cost within 3× the estimate
+- [ ] Save the OpenRouter credential to this environment (secure form; never pasted in chat)
+- [ ] For each roster model: run the dev split with `--limit 3`, `--tag smoke` and `--max-cost 0.25`
+- [ ] Check each model: no 4xx errors; served provider = pinned; billed cost present; ANSWER parsed; tool calls
+      well-formed. A failure here goes to C3.
 
-### Task 5: Dev pilot of every arm (≈ $13, cap $20)
+### Task 5: Dev pilot of every arm (≈ $2.5, cap $4)
 **Files:** `results/*-dev/`, `results/pilot-calibration.md`
 
-- [ ] `python -m evals.experiments --split dev --runs 1 --run --max-cost 20`; resume until complete
+- [ ] `python -m evals.experiments --split dev --runs 1 --run --max-cost 4`; resume until complete
 - [ ] Write `results/pilot-calibration.md`: C1–C8 measured per arm, and the rule each one triggers
-- [ ] Recompute the test-split estimate with measured tokens (`python -m evals.experiments`) for C1
-- [ ] Read 10 failing transcripts per model to separate harness or grader bugs from model behaviour; list them
+- [ ] Read 10 failing transcripts per model; separate harness or grader bugs from model behaviour
 
-### Task 6: Apply calibration (no spend unless a fix needs a pilot re-run)
-**Files:** as named by each triggered rule; `input/ideas/model-comparison-plan.md` (this file)
+### Task 6: One round of description tuning (≈ $0.7, cap $1.5)
+**Files:** `src/claims_mcp/tools/*.py` (descriptions only), `ci/tool_schemas.json`, `results/*-dev-tuning/`
 
-- [ ] Apply only the updates C1–C8 call for, plus bug fixes found in Task 5. Grader or harness bug fixes re-grade
-      or re-run the affected pilot arms.
-- [ ] Record each applied change and its trigger under "Calibration applied" below
-- [ ] `make ci` green (full: data, cases, schemas)
+- [ ] From the pilot's dev failures only, revise the **full** descriptions once. The one-line descriptions and all
+      schemas stay unchanged.
+- [ ] Run current and revised descriptions on dev, 3 runs, for Qwen3.7-Flash and Haiku 5.5.
+- [ ] Admission rule (mailroom-dojo prompt-variant rule): adopt the revision only if, on **both** models, Δ ≥ 0 and
+      the CI lower bound > −2 pp, and on at least one model the CI lower bound > max(0, NF). Otherwise keep the
+      current descriptions and log the attempt.
+- [ ] `make schemas-update` only if adopted; `make ci-fast` green
 
-### Task 7: Freeze
-**Files:** this file's frontmatter; git tag `prereg-v1`
+### Task 7: Apply calibration (no spend unless a fix needs a pilot re-run)
+**Files:** as each triggered rule names; this file
+
+- [ ] Apply only what C1–C8 call for, plus bug fixes from Task 5; re-grade or re-run the affected pilot arms
+- [ ] Record each change under "Calibration applied"
+- [ ] `make ci` green
+
+### Task 8: Freeze
+**Files:** this file's frontmatter, `evals/prereg.yaml`, `evals/models.yaml`; git tag `prereg-v1`
 
 - [ ] Commit; `git tag prereg-v1`; push the branch and the tag
-- [ ] Fill `freeze:` in the frontmatter (tag, commit, both case-file sha256s, SDK versions); commit
-      (a frontmatter-only change after the tag is allowed)
+- [ ] Fill in the `freeze:` frontmatter (tag, commit, the two case-file sha256s, the two YAML sha256s), then commit.
+      Changes after the tag may touch only that frontmatter.
 
-### Task 8: Test runs (≈ $39 heuristic; cap $60)
+### Task 9: Test runs (≈ $6.8, cap $12)
 **Files:** `results/*-test/`, `results/experiments.json`
 
-- [ ] `python -m evals.experiments --run --max-cost 60` on the tag; resume until complete or 3 passes
+- [ ] `python -m evals.experiments --run --max-cost 12` on the tag; resume until complete or 3 passes
 - [ ] All arms finish within 7 days of the first test episode
-- [ ] Check every arm: `complete: true`, git_commit = the frozen commit (not dirty), case sha matches the frontmatter
+- [ ] Check every arm: `complete: true`, frozen commit (not dirty), case sha matches, served provider = pinned
 
-### Task 9: Confirmatory analysis
-**Files:** `docs/figures/confirmatory.md`, `docs/figures/*`, `results/experiments.json`
+### Task 10: Confirmatory analysis
+**Files:** `docs/figures/confirmatory.md`, `docs/figures/*`
 
-- [ ] `python -m evals.report`; check the confirmatory table against `python -m evals.compare` for one test by hand
-- [ ] Record each H1–H4 test as supported, refuted, inconclusive or ceiling-limited, exactly as the rule gives
+- [ ] `python -m evals.report`; recompute one test by hand with `python -m evals.compare` and match it
+- [ ] Record all 13 decisions (H1: 7, H2: 2, H3: 2, H4: 2) exactly as the rules give them
 
-### Task 10: Write up
+### Task 11: Write up
 **Files:** `docs/case-study.qmd`
 
-- [ ] Results: confirmatory table first, then secondary outcomes, then exploratory material, labelled as such
-- [ ] Limitations: MDE table, effort caveat, refusal counts (C6), the ANSWER-line instruction, degraded arms
+- [ ] Results: confirmatory table, then secondary outcomes, then exploratory material, each labelled
+- [ ] Limitations:
+  - the MDE table;
+  - temperature asymmetry; effort mapping across providers;
+  - pinning and its cost;
+  - the cost-truth ratio (C2) and refusals (C6);
+  - the ANSWER-line instruction;
+  - degraded arms.
 - [ ] Deviations: copy the Deviations Log
 
 ## Verification
 
 The project is complete when:
 
-- [ ] `make ci` passes at the `prereg-v1` tag
+- [ ] `make ci` passes at `prereg-v1`
 - [ ] `evals/cases/review.md` shows 200 of 200 reviewed
-- [ ] `results/pilot-calibration.md` exists, covers C1–C8, and every triggered rule is listed under "Calibration
-      applied"
-- [ ] Each of the 9 test arms has `summary.json` with `complete: true`, ≤ 2% incomplete episodes, and the frozen
-      commit and case sha
-- [ ] `docs/figures/confirmatory.md` gives a decision for all 9 confirmatory tests (H1: 3, H2: 2, H3: 2, H4: 2)
-- [ ] Total spend ≤ the cap confirmed at sign-off, read from the summed `cost.total_usd`
+- [ ] `results/pilot-calibration.md` covers C1–C9, and every triggered rule is listed under "Calibration applied"
+- [ ] Every test arm has `summary.json` with `complete: true`, at most 2% integrity failures, the frozen commit and
+      case sha, and served provider = pinned on every turn
+- [ ] `docs/figures/confirmatory.md` gives a decision for all 13 confirmatory tests
+- [ ] Total billed spend ≤ $20, summed from every `episodes.jsonl` (all attempts)
 - [ ] `docs/case-study.qmd` renders and has no placeholder Results section
 
 ## Calibration applied
 
-(Filled in Task 6. One line per change: parameter, measured value, rule, change made, commit.)
+(Filled in Task 7. One line per change: parameter, measured value, rule, change made, commit.)
 
 ## Deviations Log
 
-This repo has no research-project scaffold, so the log lives here, not in `knowledge/_meta/log.md`.
+This repo has no research-project scaffold, so the log lives here.
 
-- **D0 (2026-12-07, before sign-off):** no `input/ideas/<slug>-design.md`. The approved design is the existing
-  `docs/eval.md`, `evals/experiments.py` and `docs/case-study.qmd`. Two changes from that design are proposed here,
-  before any data: H4's primary metric moves from the multi_step slice to all tool-using cases (power), and the dev
-  split is used for calibration only, not description tuning.
+- **D0 (2026-12-07, before sign-off):** no `input/ideas/<slug>-design.md`. The approved design is `docs/eval.md`,
+  `evals/experiments.py` and `docs/case-study.qmd`. Changes from that design, made at the user's direction before
+  any data:
+  - models come through OpenRouter, with a $20 total cap;
+  - the Claude-only model ladder (Haiku, Sonnet, Opus) becomes a non-inferiority comparison of low-cost models
+    against Haiku 5.5;
+  - H4's primary metric moves to all tool-using cases;
+  - the dev split gets one round of description tuning under an admission rule.
+- **D1 (2026-12-07, before sign-off):** "judge and scoring configuration after mailroom-dojo". mailroom-dojo's
+  scorer never calls a model: its "judge" is a pipeline verification agent, and "judge band" is a routing threshold.
+  So grading here stays deterministic, with no LLM judge. What's ported:
+  - paired percentile bootstrap (2,000 resamples, seed 42, pairing by ID) and exact McNemar;
+  - noise floor from replicates;
+  - the keep-rule shape;
+  - "an error is a zero" versus integrity exclusion from both arms;
+  - the denominator rule; the threshold registry with reasons;
+  - served-model, prompt-hash and billed-cost recording; temperature 0; the retry policy;
+  - the two-model, two-provider rule for prompt variants.
+  Added here because mailroom-dojo doesn't have it: Holm correction, a smallest effect of interest, non-inferiority
+  margins sized by power, and pre-registration. If an LLM judge is ever added, mailroom-dojo's gold-gate protocol
+  applies: blind human census, stratified audit, a Clopper-Pearson bar, kappa and confidence calibration.
