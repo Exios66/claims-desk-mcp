@@ -70,6 +70,43 @@ Claude runs need `ANTHROPIC_API_KEY`. Settings recorded in `config.json`: effort
 with a different model, so a refusal is scored as a failure), strict schemas off unless `--strict`. `--max-cost` stops
 a run once it has spent that many dollars.
 
+## Through OpenRouter
+
+`--backend openrouter` runs any chat model with tool calling through OpenRouter's OpenAI-compatible API, Claude
+included, so a comparison uses one code path for every model.
+
+```bash
+export OPENROUTER_API_KEY=...   # ideally a key with its own credit limit
+```
+
+```bash
+make eval-openrouter-smoke      # one case per slice, 1 run, Haiku 5.5 and Qwen4 35B A3B (about $0.05)
+```
+
+```bash
+make eval-openrouter            # all 200 cases x 3 runs each, capped at $1.75 per model
+```
+
+```bash
+pip install -e '.[report]'      # matplotlib, for the figures
+make report-openrouter          # figures and the case study's Results section from those runs
+```
+
+`OR_THIRD=<model id>` adds a third model. What the backend does differently on OpenRouter:
+
+- **Cost:** it asks for usage accounting and records the cost OpenRouter reports for each call, so `--max-cost`
+  works for any model. A run won't start without `--max-cost`, and stops if an episode's cost can't be known.
+  Once the cap is passed no new episode starts; those already in flight (up to `--concurrency`) finish and are
+  recorded, so total spend can pass the cap by a few episodes. Leave that much headroom or lower `--concurrency`.
+- **Reasoning:** effort is set explicitly (`--effort`, medium by default), and each turn's reasoning blocks go
+  back unchanged with the tool results.
+- **Providers:** only providers that support tool calling are used; `--provider` pins one with fallbacks off,
+  and each turn records which provider answered.
+
+Models served only through OpenRouter's Decisions API (ids ending in `-decisions`) answer named questions with
+probabilities and can't call tools, so `evals.run` refuses them. Claude through OpenRouter runs without prompt
+caching, so its cost is a little higher than through `--backend anthropic`.
+
 ## Experiments
 
 [`evals/experiments.py`](../evals/experiments.py) defines the four experiments as arms of `evals.run`, all on the

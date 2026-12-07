@@ -43,7 +43,14 @@ THEMES = {
 }
 MODEL_ORDER = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
 NICE = {"claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5",
-        "qwen3-8b": "Qwen3-8B (open weights)"}
+        "qwen3-8b": "Qwen3-8B (open weights)", "qwen/qwen4-35b-a3b": "Qwen4 35B A3B (open weights)"}
+# OpenRouter ids for the same Claude models share their names, colours and order.
+ALIASES = {"anthropic/claude-haiku-5.5": "claude-haiku-5-5", "anthropic/claude-sonnet-5.5": "claude-sonnet-5-5",
+           "anthropic/claude-opus-5.5": "claude-opus-5-5"}
+# Models outside the three Claude series borrow a validated series colour that no Claude model in the same report
+# uses, in order of appearance, so two non-Claude models never share grey. Filled by assign_colors().
+EXTRA_SERIES: dict[str, str] = {}
+EXTRA_NAMES: dict[str, str] = {}  # display names given with --label
 METRICS = [("task_success", "Task success"), ("first_tool_correct", "First tool right"),
            ("sequence_correct", "Tool sequence right"), ("args_exact", "Arguments exact")]
 ERRORS = [("wrong_tool", "Wrong tool"), ("wrong_argument", "Wrong argument"), ("missed_call", "Missed call"),
@@ -85,13 +92,27 @@ def load(path: Path) -> Run:
     return Run(path, json.loads((path / "config.json").read_text()), json.loads((path / "summary.json").read_text()))
 
 
+def canonical(model: str) -> str:
+    return ALIASES.get(model, model)
+
+
 def name(model: str) -> str:
-    return NICE.get(model, model)
+    return EXTRA_NAMES.get(model) or NICE.get(canonical(model), model)
 
 
 def order(runs: list[Run]) -> list[Run]:
     rank = {m: i for i, m in enumerate(MODEL_ORDER)}
-    return sorted(runs, key=lambda r: (rank.get(r.model, 99), r.model))
+    return sorted(runs, key=lambda r: (rank.get(canonical(r.model), 99), r.model))
+
+
+def assign_colors(runs: list[Run]) -> None:
+    """Give each non-Claude model a free validated series slot (by series key), grey once they run out."""
+    EXTRA_SERIES.clear()
+    used = {canonical(r.model) for r in runs if canonical(r.model) in MODEL_ORDER}
+    free = [m for m in MODEL_ORDER if m not in used]
+    for r in order(runs):
+        if canonical(r.model) not in MODEL_ORDER and r.model not in EXTRA_SERIES and free:
+            EXTRA_SERIES[r.model] = free.pop(0)
 
 
 # ---------------------------------------------------------------- drawing
@@ -122,7 +143,8 @@ def style(theme: str):
 
 
 def color(t: dict, model: str) -> str:
-    return t["series"].get(model, t["other"])
+    key = EXTRA_SERIES.get(model, canonical(model))
+    return t["series"].get(key, t["other"])
 
 
 def dot(ax, x, y, c, t, size=8):
@@ -184,7 +206,8 @@ def fig_success(runs: list[Run], stem: Path) -> str:
 def _pairs_chart(pairs: list[tuple[Run, Run]], metric_fn, labels: tuple[str, str], title: str, stem: Path,
                  axis_label: str) -> str:
     """Dumbbell: one row per model, a dot per arm, a line between them."""
-    pairs = sorted(pairs, key=lambda p: MODEL_ORDER.index(p[0].model) if p[0].model in MODEL_ORDER else 99)
+    pairs = sorted(pairs, key=lambda p: MODEL_ORDER.index(canonical(p[0].model))
+                   if canonical(p[0].model) in MODEL_ORDER else 99)
     for theme in THEMES:
         plt, t = style(theme)
         fig, ax = plt.subplots(figsize=(7, 0.6 * len(pairs) + 1.3))
@@ -312,10 +335,11 @@ def build(groups: dict[str, list[Run]], out: Path, gpu_usd_per_hour: float = GPU
         (out / f"{stem}.md").write_text(f"{caption}\n\n{md}\n")
         made.append(stem)
 
+    assign_colors([r for rs in groups.values() for r in rs])
     base = [r for r in groups.get("1-models", []) if arm_of(r) == ("full", False, "json")]
     if base:
         write_table("success-by-model", fig_success(base, out / "success-by-model"),
-                    "Tool use by model on held-out test cases (mean, 95% CI).")
+                    f"Tool use by model on {cases_phrase(base)} (mean, 95% CI).")
         write_table("error-types", fig_errors(base, out / "error-types"), "Share of episodes with each error type.")
         if any(r.cost_per_success(gpu_usd_per_hour) for r in base):
             write_table("cost-vs-success", fig_cost(base, out / "cost-vs-success", gpu_usd_per_hour),
@@ -359,6 +383,33 @@ def build(groups: dict[str, list[Run]], out: Path, gpu_usd_per_hour: float = GPU
     return made
 
 
+def cases_phrase(runs: list[Run]) -> str:
+    if any(r.config.get("limited") for r in runs):
+        return "the cases each run used"  # --cases, --slice or --limit picked a subset of the split
+    splits = {r.config.get("split") for r in runs}
+    return {frozenset({"test"}): "held-out test cases", frozenset({"all"}): "all 200 cases",
+            frozenset({"dev"}): "development cases"}.get(frozenset(splits), "the cases each run used")
+
+
+def runs_phrase(runs: list[Run]) -> str:
+    n = {r.config.get("runs") for r in runs}
+    words = {1: "one run", 2: "two runs", 3: "three runs", 5: "five runs"}
+    return f"{words.get(next(iter(n)), str(next(iter(n))) + ' runs')} per case" if len(n) == 1 else "runs per case vary"
+
+
+def section_titles(runs: list[Run]) -> dict[str, tuple[str, str]]:
+    titles = dict(SECTION_TITLES)
+    base = [r for r in runs if arm_of(r) == ("full", False, "json")] or runs
+    if base:
+        titles["success-by-model"] = ("Tool use by model",
+                                      f"Experiment 1. {cases_phrase(base).capitalize()}, {runs_phrase(base)}.")
+        gpu = any(r.config.get("backend") == "openai" for r in base)
+        titles["cost-vs-success"] = ("Cost per successful task", "Experiment 1. " + (
+            "The open-weight model's cost is GPU time." if gpu
+            else "Cost is the provider's reported charge where given, otherwise tokens at list price."))
+    return titles
+
+
 SECTION_TITLES = {
     "success-by-model": ("Tool use by model", "Experiment 1. Held-out test cases, three runs per case."),
     "error-types": ("Where the errors are", "Experiment 1. An episode can count under more than one error type."),
@@ -375,7 +426,7 @@ def results_section(made: list[str], groups: dict[str, list[Run]]) -> str:
     commits = sorted({r.config.get("git_commit", "?") for r in runs})
     parts = ["<!-- Generated by `python -m evals.report`; do not edit by hand. -->", "",
              f"Runs: {len({r.path for r in runs})}, at commit(s) {', '.join(f'`{c}`' for c in commits)}.", ""]
-    for stem, (title, caption) in SECTION_TITLES.items():
+    for stem, (title, caption) in section_titles(groups.get("1-models", runs)).items():
         if stem not in made:
             continue
         parts += [f"### {title}", "", f"![{caption}](figures/{stem}-light.svg){{.light-content}}",
@@ -391,7 +442,14 @@ def main() -> None:
     ap.add_argument("--runs", nargs="*", type=Path, help="run folders to treat as experiment 1 (instead of the index)")
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--gpu-usd-per-hour", type=float, default=GPU_USD_PER_HOUR)
+    ap.add_argument("--label", action="append", default=[], metavar="MODEL=NAME",
+                    help="display name for a model id, e.g. --label 'your/model-id=Luna v6 decisions'")
     args = ap.parse_args()
+    for item in args.label:
+        model, sep, label = item.partition("=")
+        if not sep or not model or not label:
+            ap.error(f"--label wants MODEL=NAME, got {item!r}")
+        EXTRA_NAMES[model] = label
     if args.runs:
         groups = {"1-models": [load(p) for p in args.runs]}
     elif (args.results / "experiments.json").exists():
