@@ -415,16 +415,30 @@ tag (Task 8).
 ### Task 9: Test runs (≈ $1.94, cap $4)
 **Files:** `results/*-test/`, `results/experiments.json`
 
-- [ ] `python -m evals.experiments --run --max-cost 4` on the tag; resume until complete or 3 passes
-- [ ] All arms finish within 7 days of the first test episode
-- [ ] Check every arm: `complete: true`, frozen commit (not dirty), case sha matches, served provider = pinned
+- [x] `python -m evals.experiments --run --max-cost 4` on the tag; resume until complete or 3 passes
+- [x] All arms finish within 7 days of the first test episode
+- [x] Check every arm: `complete: true`, frozen commit (not dirty), case sha matches, served provider = pinned
+- 2026-12-11: run from a worktree checked out at prereg-v1 (db92421), one session, 15:09–15:36 UTC. 10 arms ×
+  102 cases × 3 runs = 3,060 episodes; 0 integrity failures; every arm complete, not degraded, at db92421 with the
+  frozen test-case sha, and served provider = pinned on every turn. Billed $1.7647 (the key's usage rose $1.7622;
+  the $0.0025 gap is OpenRouter's counter lag, seen before). Run folders were copied to the branch as each arm
+  finished (`results/*-test/`, `results/experiments-test.json`, console log in `results/console/`).
 
 ### Task 10: Confirmatory analysis
 **Files:** `docs/figures/confirmatory.md`, `docs/figures/*`
 
-- [ ] `python -m evals.report`; recompute one test by hand with `python -m evals.compare` and match it
-- [ ] Record all 9 decisions (H1: 3, H2: 2, H3: 2, H4: 2) exactly as the rules give them
-- [ ] Report S8 and S9 (`docs/figures/sensitivity-h1.md`) next to H1, labelled secondary
+- [x] `python -m evals.report`; recompute one test by hand with `python -m evals.compare` and match it
+- [x] Record all 9 decisions (H1: 3, H2: 2, H3: 2, H4: 2) exactly as the rules give them
+- [x] Report S8 and S9 (`docs/figures/sensitivity-h1.md`) next to H1, labelled secondary
+- 2026-12-11: `python -m evals.compare --confirmatory` and `python -m evals.report`. H1 Qwen vs Haiku recomputed by
+  hand from `grades.jsonl` (own bootstrap and exact McNemar): Δ −13.7 pp, CI [−20.3, −7.5], p = 0.0018, the same
+  as the pipeline. Decisions (`docs/figures/confirmatory.md`):
+  - H1: Qwen3.7-Flash **inferior** (Δ −13.7 pp); GPT-6 Luna **non-inferior** (Δ −2.0 pp, CI [−5.6, +1.3]);
+    Nemotron 3.5 Lightning **inferior** (Δ −19.3 pp).
+  - H2: Haiku **ceiling-limited**; Qwen **refuted**.
+  - H3: Haiku **refuted**; Qwen **ceiling-limited** (Δ +6.5 pp, CI [+1.6, +11.8], under the noise floor).
+  - H4: Haiku **ceiling-limited**; Qwen **refuted**.
+  - Secondary S8 and S9 in `docs/figures/sensitivity-h1.md`.
 
 ### Task 11: Write up
 **Files:** `docs/case-study.qmd`
@@ -443,13 +457,13 @@ tag (Task 8).
 
 The project is complete when:
 
-- [ ] `make ci` passes at `prereg-v1`
+- [x] `make ci` passes at `prereg-v1`
 - [x] `evals/cases/review.md` shows 200 of 200 reviewed
-- [ ] `results/pilot-calibration.md` covers C1–C9, and every triggered rule is listed under "Calibration applied"
-- [ ] Every test arm has `summary.json` with `complete: true`, at most 2% integrity failures, the frozen commit and
+- [x] `results/pilot-calibration.md` covers C1–C9, and every triggered rule is listed under "Calibration applied"
+- [x] Every test arm has `summary.json` with `complete: true`, at most 2% integrity failures, the frozen commit and
       case sha, and served provider = pinned on every turn
-- [ ] `docs/figures/confirmatory.md` gives a decision for all 9 confirmatory tests
-- [ ] Total billed spend ≤ $7, summed from every `episodes.jsonl` (all attempts)
+- [x] `docs/figures/confirmatory.md` gives a decision for all 9 confirmatory tests
+- [x] Total billed spend ≤ $7, summed from every `episodes.jsonl` (all attempts): $2.47
 - [ ] `docs/case-study.qmd` renders and has no placeholder Results section
 
 ## Calibration applied
