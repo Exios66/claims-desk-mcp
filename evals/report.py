@@ -153,11 +153,28 @@ def finish(fig, ax_list, path_stem: Path, theme: str) -> Path:
     return out
 
 
-def pct_axis(ax, t):
-    ax.set_xlim(0, 1.02)
-    ax.set_xticks([0, 0.25, 0.5, 0.75, 1.0])
-    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"])
-    ax.grid(axis="x", color=t["grid"])
+def pct_floor(values) -> float:
+    """Percent axes start at 50% when every value (CI bounds included) is at least 50%, which zooms in on the
+    differences that matter; otherwise at 0%. Charts that start at 50% say so."""
+    return 0.5 if min(values, default=0) >= 0.5 else 0.0
+
+
+def floor_note(floor: float) -> str:
+    return " (axis starts at 50%)" if floor else ""
+
+
+def pct_ticks(floor: float) -> list[float]:
+    return [0.5, 0.75, 1.0] if floor else [0, 0.5, 1.0]
+
+
+def pct_axis(ax, t, floor: float = 0.0, axis: str = "x"):
+    ticks = pct_ticks(floor)
+    lim, set_ticks, set_labels = ((ax.set_xlim, ax.set_xticks, ax.set_xticklabels) if axis == "x"
+                                  else (ax.set_ylim, ax.set_yticks, ax.set_yticklabels))
+    lim(floor - 0.01, 1.01)
+    set_ticks(ticks)
+    set_labels([f"{100 * v:.0f}%" for v in ticks])
+    ax.grid(axis=axis, color=t["grid"])
     ax.set_axisbelow(True)
 
 
@@ -166,6 +183,7 @@ def pct_axis(ax, t):
 
 def fig_success(runs: list[Run], stem: Path) -> str:
     runs = order(runs)
+    floor = pct_floor(v for r in runs for k, _ in METRICS for v in r.metric(k))
     for theme in THEMES:
         plt, t = style(theme)
         fig, axes = plt.subplots(1, len(METRICS), figsize=(10, 0.55 * len(runs) + 1.4), sharey=True)
@@ -178,14 +196,14 @@ def fig_success(runs: list[Run], stem: Path) -> str:
                 ax.annotate(f"{100 * mean:.0f}%", (hi, i), xytext=(6, 0), textcoords="offset points",
                             va="center", fontsize=9, color=t["ink"])
             ax.set_title(label, loc="left")
-            pct_axis(ax, t)
+            pct_axis(ax, t, floor)
             ax.set_ylim(-0.6, len(runs) - 0.4)
             ax.invert_yaxis()
             ax.spines["left"].set_visible(False)
         axes[0].set_yticks(range(len(runs)))
         axes[0].set_yticklabels([run_label(r) for r in runs], color=t["ink"])
-        fig.suptitle("Tool use by model, held-out test cases (dot = mean, line = 95% CI)", x=0.01, ha="left",
-                     fontsize=11, color=t["ink2"])
+        fig.suptitle("Held-out test cases, 3 runs per case. Dot = mean, line = 95% CI."
+                     + (" Axes start at 50%." if floor else ""), x=0.01, ha="left", fontsize=10, color=t["ink2"])
         fig.tight_layout()
         finish(fig, axes, stem, theme)
     rows = ["| Model | " + " | ".join(label for _, label in METRICS) + " |", "|---|" + "---|" * len(METRICS)]
@@ -197,29 +215,35 @@ def fig_success(runs: list[Run], stem: Path) -> str:
 
 def _pairs_chart(pairs: list[tuple[Run, Run]], metric_fn, labels: tuple[str, str], title: str, stem: Path,
                  axis_label: str) -> str:
-    """Dumbbell: one row per model, a dot per arm, a line between them."""
+    """Dumbbell: one row per model, a hollow dot for the first arm, a filled dot for the second, values at right."""
+    from matplotlib.lines import Line2D
+
     pairs = sorted(pairs, key=lambda p: MODEL_ORDER.index(p[0].model) if p[0].model in MODEL_ORDER else 99)
+    floor = pct_floor(metric_fn(r)[0] for pair in pairs for r in pair)
     for theme in THEMES:
         plt, t = style(theme)
-        fig, ax = plt.subplots(figsize=(7, 0.6 * len(pairs) + 1.3))
+        fig, ax = plt.subplots(figsize=(7, 0.6 * len(pairs) + 1.5))
         for i, (a, b) in enumerate(pairs):
             (ma, _, _), (mb, _, _) = metric_fn(a), metric_fn(b)
             c = color(t, a.model)
             ax.plot([ma, mb], [i, i], color=t["axis"], lw=2, zorder=1)
             ax.plot([ma], [i], "o", ms=8, mfc=t["surface"], mec=c, mew=2, zorder=3)  # hollow: first arm
-            dot(ax, mb, i, c, t)                                                    # filled: second arm
-            ax.annotate(f"{labels[0]} {100 * ma:.0f}%", (ma, i), xytext=(0, 9), textcoords="offset points",
-                        ha="center", fontsize=8.5, color=t["ink2"])
-            ax.annotate(f"{labels[1]} {100 * mb:.0f}%", (mb, i), xytext=(0, -14), textcoords="offset points",
-                        ha="center", fontsize=8.5, color=t["ink"])
+            dot(ax, mb, i, c, t, size=9)                                            # filled: second arm
+            ax.annotate(f"{100 * ma:.1f}% → {100 * mb:.1f}%  ({100 * (mb - ma):+.1f} pts)", (1.0, i),
+                        xycoords=("axes fraction", "data"), xytext=(12, 0), textcoords="offset points",
+                        va="center", fontsize=9, color=t["ink"])
         ax.set_yticks(range(len(pairs)))
         ax.set_yticklabels([run_label(a) for a, _ in pairs], color=t["ink"])
         ax.set_ylim(-0.7, len(pairs) - 0.3)
         ax.invert_yaxis()
         ax.spines["left"].set_visible(False)
-        pct_axis(ax, t)
-        ax.set_xlabel(axis_label)
+        pct_axis(ax, t, floor)
+        ax.set_xlabel(axis_label + floor_note(floor))
         ax.set_title(title, loc="left")
+        handles = [Line2D([], [], ls="", marker="o", ms=8, mfc=t["surface"], mec=t["ink2"], mew=2, label=labels[0]),
+                   Line2D([], [], ls="", marker="o", ms=9, mfc=t["ink2"], mew=0, label=labels[1])]
+        ax.legend(handles=handles, loc="upper left", frameon=False, ncol=2, fontsize=9, labelcolor=t["ink"],
+                  handletextpad=0.3, columnspacing=1.2, borderaxespad=0.2)
         fig.tight_layout()
         finish(fig, [ax], stem, theme)
     rows = [f"| Model | {labels[0]} | {labels[1]} | Change |", "|---|---|---|---|"]
@@ -232,20 +256,28 @@ def _pairs_chart(pairs: list[tuple[Run, Run]], metric_fn, labels: tuple[str, str
 
 def fig_errors(runs: list[Run], stem: Path) -> str:
     runs = order(runs)
+    top = max([r.summary["error_types"].get(k, 0) for r in runs for k, _ in ERRORS] + [0.02])
+    step = 0.01 if top <= 0.05 else 0.05
+    ticks = [step * k for k in range(int(top / step) + 2)]
     for theme in THEMES:
         plt, t = style(theme)
-        fig, axes = plt.subplots(1, len(ERRORS), figsize=(11, 0.5 * len(runs) + 1.4), sharey=True)
-        top = max([r.summary["error_types"].get(k, 0) for r in runs for k, _ in ERRORS] + [0.05])
+        fig, axes = plt.subplots(1, len(ERRORS), figsize=(11, 0.5 * len(runs) + 1.5), sharey=True)
         for ax, (key, label) in zip(axes, ERRORS, strict=True):
             for i, r in enumerate(runs):
                 v = r.summary["error_types"].get(key, 0)
                 c = color(t, r.model)
-                ax.plot([0, v], [i, i], color=c, lw=2, solid_capstyle="round", zorder=2)
-                dot(ax, v, i, c, t)
-                ax.annotate(f"{100 * v:.0f}%", (v, i), xytext=(7, 0), textcoords="offset points", va="center",
-                            fontsize=9, color=t["ink"])
-            ax.set_xlim(0, top * 1.35)
-            ax.set_xticks([])
+                if v:
+                    ax.plot([0, v], [i, i], color=c, lw=2, solid_capstyle="round", zorder=2)
+                    dot(ax, v, i, c, t)
+                else:  # nothing to draw: a small hollow ring marks the zero
+                    ax.plot([0], [i], "o", ms=6, mfc=t["surface"], mec=t["axis"], mew=1.5, zorder=3)
+                ax.annotate(f"{100 * v:.1f}%", (v, i), xytext=(8, 0), textcoords="offset points", va="center",
+                            fontsize=9, color=t["ink"] if v else t["ink2"])
+            ax.set_xlim(-ticks[-1] * 0.06, ticks[-1] * 1.25)
+            ax.set_xticks(ticks)
+            ax.set_xticklabels([f"{100 * v:.0f}%" for v in ticks])
+            ax.grid(axis="x", color=t["grid"])
+            ax.set_axisbelow(True)
             ax.set_title(label, loc="left")
             ax.set_ylim(-0.6, len(runs) - 0.4)
             ax.invert_yaxis()
@@ -253,8 +285,8 @@ def fig_errors(runs: list[Run], stem: Path) -> str:
             ax.spines["bottom"].set_color(t["axis"])
         axes[0].set_yticks(range(len(runs)))
         axes[0].set_yticklabels([run_label(r) for r in runs], color=t["ink"])
-        fig.suptitle("Share of episodes with each kind of error (an episode can have several)", x=0.01, ha="left",
-                     fontsize=11, color=t["ink2"])
+        fig.suptitle("Share of held-out test episodes with each kind of error (an episode can have several)",
+                     x=0.01, ha="left", fontsize=10, color=t["ink2"])
         fig.tight_layout()
         finish(fig, axes, stem, theme)
     rows = ["| Model | " + " | ".join(label for _, label in ERRORS) + " |", "|---|" + "---|" * len(ERRORS)]
@@ -269,36 +301,36 @@ def fig_cost(runs: list[Run], stem: Path, gpu_usd_per_hour: float) -> str:
     for theme in THEMES:
         plt, t = style(theme)
         fig, ax = plt.subplots(figsize=(7, 4.2))
+        xs = [r.cost_per_success(gpu_usd_per_hour) for r in runs]
+        floor = pct_floor(v for r in runs for v in r.metric("task_success"))
         for r in runs:
             x = r.cost_per_success(gpu_usd_per_hour)
             mean, lo, hi = r.metric("task_success")
             c = color(t, r.model)
             ax.plot([x, x], [lo, hi], color=c, lw=2, solid_capstyle="round", zorder=2)
             dot(ax, x, mean, c, t, size=9)
-            ax.annotate(run_label(r), (x, mean), xytext=(9, 0), textcoords="offset points", va="center",
-                        fontsize=9.5, color=t["ink"])
+            right = x == max(xs)
+            ax.annotate(run_label(r), (x, mean), xytext=(-10 if right else 10, 0), textcoords="offset points",
+                        va="center", ha="right" if right else "left", fontsize=9.5, color=t["ink"])
         ax.set_xscale("log")
-        ax.set_ylim(0, 1.02)
-        ax.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
-        ax.set_yticklabels(["0%", "25%", "50%", "75%", "100%"])
-        ax.grid(axis="y", color=t["grid"])
-        ax.set_axisbelow(True)
+        ax.set_xlim(min(xs) / 1.6, max(xs) * 1.4)
+        pct_axis(ax, t, floor, axis="y")
         from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
         ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
         ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"${v:g}"))
         ax.xaxis.set_minor_formatter(NullFormatter())
         ax.set_xlabel("Cost per successful task (USD, log scale)")
-        ax.set_ylabel("Task success")
+        ax.set_ylabel("Task success" + floor_note(floor))
         ax.set_title("Cost per successful task vs success rate", loc="left")
         fig.tight_layout()
         finish(fig, [ax], stem, theme)
     rows = ["| Model | Task success | Cost per task | Cost per successful task |", "|---|---|---|---|"]
     for r in runs:
         c = r.summary.get("cost") or {}
-        per_task = f"${c['per_task_usd']:.4f}" if c.get("per_task_usd") else "GPU time"
+        per_task = f"${c['per_task_usd']:.5f}" if c.get("per_task_usd") else "GPU time"
         rows.append(f"| {run_label(r)} | {100 * r.metric('task_success')[0]:.1f}% | {per_task} | "
-                    f"${r.cost_per_success(gpu_usd_per_hour):.4f} |")
+                    f"${r.cost_per_success(gpu_usd_per_hour):.5f} |")
     return "\n".join(rows)
 
 
@@ -390,7 +422,7 @@ def build(groups: dict[str, list[Run]], out: Path, gpu_usd_per_hour: float = GPU
             c = (r.summary.get("cost") or {}).get("per_task_usd")
             lines.append(f"| {run_label(r)} | {100 * r.metric('task_success')[0]:.1f}% | "
                          f"{100 * r.metric('first_tool_correct')[0]:.1f}% | {100 * r.metric('args_exact')[0]:.1f}% | "
-                         f"{'$' + format(c, '.4f') if c else 'GPU time'} |")
+                         f"{'$' + format(c, '.5f') if c else 'GPU time'} |")
         (out / "results.md").write_text("\n".join(lines) + "\n")
         made.append("results")
     (out / "results-section.md").write_text(results_section(made, groups))

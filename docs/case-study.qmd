@@ -5,6 +5,7 @@ format:
   html:
     toc: true
     respect-user-color-scheme: true
+    css: case-study.css
     theme:
       light: flatly
       dark: darkly
@@ -466,125 +467,17 @@ about Haiku.
 
 ## Deviations from the plan
 
-Copied from the plan's Deviations Log. Every change made after sign-off is listed, with its timing relative to the
-data.
+Six deviations from the plan are logged, and all of them were made before any test data existed. The full entries
+are in the plan's
+[Deviations Log](https://github.com/Exios66/claims-desk-mcp/blob/main/input/ideas/model-comparison-plan.md#deviations-log).
 
-- **D0 (2026-12-07, before sign-off):** no `input/ideas/<slug>-design.md`. The approved design is `docs/eval.md`,
-  `evals/experiments.py` and `docs/case-study.qmd`. Changes from that design, made at the user's direction before
-  any data:
-  - models come through OpenRouter, with a $20 total cap;
-  - the Claude-only model ladder (Haiku, Sonnet, Opus) becomes a non-inferiority comparison of low-cost models
-    against Haiku 5.5;
-  - H4's primary metric moves to all tool-using cases;
-  - the dev split gets one round of description tuning under an admission rule.
-- **D1 (2026-12-07, before sign-off):** "judge and scoring configuration after mailroom-dojo". mailroom-dojo's
-  scorer never calls a model: its "judge" is a pipeline verification agent, and "judge band" is a routing threshold.
-  So grading here stays deterministic, with no LLM judge. What's ported:
-  - paired percentile bootstrap (2,000 resamples, seed 42, pairing by ID) and exact McNemar;
-  - noise floor from replicates;
-  - the keep-rule shape;
-  - "an error is a zero" versus integrity exclusion from both arms;
-  - the denominator rule; the threshold registry with reasons;
-  - served-model, prompt-hash and billed-cost recording; temperature 0; the retry policy;
-  - the two-model, two-provider rule for prompt variants.
-  Added here because mailroom-dojo doesn't have it: Holm correction, a smallest effect of interest, non-inferiority
-  margins sized by power, and pre-registration. If an LLM judge is ever added, mailroom-dojo's gold-gate protocol
-  applies: blind human census, stratified audit, a Clopper-Pearson bar, kappa and confidence calibration.
-- **D2 (2026-12-07, operational, before the freeze, no data):** found while building Tasks 1–2.
-  - GPT-6 Luna's roster price was "0.05 / list". The pinned standard-tier `openai` endpoint lists $0.10 / $0.50,
-    the same as Haiku 5.5, so its test-arm estimate goes from ≈ $0.40 to $0.49. `evals/models.yaml` has the
-    corrected price. The planned total is still ≈ $10.
-  - The experiment index is written per split (`results/experiments-dev.json`, `results/experiments-test.json`), so
-    the dev pilot can't be mistaken for test arms. The ceiling rule reads the dev index; the confirmatory table reads
-    the test index.
-  - H1 uses the same 3 runs per case as every other arm (`runs.runs_per_case`).
-  - Two cases the decision rules leave open, settled here in the rules' listed order:
-    - when an H1 interval is both above −8 pp and entirely below 0 with Holm p < .05, the decision is
-      **non-inferior**, with the note "worse than the reference, within the margin";
-    - when an H2–H4 interval is above max(0, NF) with Holm p < .05 but its upper bound is below +5 pp, the decision
-      is **supported**, with the note "smaller than the smallest effect of interest".
-  - A family is decided only when all its tests have run, because Holm needs the whole family. Until then each of
-    its tests shows "family incomplete".
-  - The dry-run heuristic in `evals/experiments.py` assumes no prompt caching and puts the test phase at about
-    $5.20, inside the planned ≈ $6.8.
-  - From the two-stage review of Tasks 1–2 (spec, then methodological quality):
-    - **Output failures.** A refusal, content-filter, `max_tokens` or `max_turns` stop fails the episode even if
-      an ANSWER line came first. Invalid tool arguments, whether schema-rejected or not valid JSON, are counted as
-      validation failures. They don't fail the episode by themselves: the task is judged on its answer and state.
-      Malformed arguments are replayed to the provider as `{}`, so a model's mistake can't turn into an API error.
-    - **Integrity failures.** An OpenRouter `finish_reason: error` is an integrity failure. Client errors
-      (400/404/422/401/403) stay integrity failures, as the plan says, but are labelled `client_error` and read by
-      hand under C3, because a model's own output can make a request invalid.
-    - **Resume passes are enforced.** After the first session and `runs.resume_passes` (3) resume sessions not cut
-      short by the cap, a run is *final*. Its missing cases drop out of both arms, it is marked degraded above 2%,
-      and the experiment index uses it. Re-attempts are bounded.
-    - **Budget.** Paid runs must name `--max-cost`. Every session is also capped at the registered total minus the
-      spend recorded in `results/*/episodes.jsonl`. `evals.experiments` also caps at the phase cap: dev runs
-      without a tag against `budget.pilot_usd`, test against `budget.test_usd`. Tuning runs (Task 6) use `evals.run`
-      with `--tag tuning` and `--max-cost` at most `budget.tuning_usd`. The worst overshoot is the calls already in
-      flight when the cap is reached (up to `--concurrency`, about $0.25 at the dearest model), plus any call that
-      timed out after being billed; Limitations will say so.
-    - **Guard.** The held-out guard also covers `--split all`, which contains the test cases. A dirty tree is
-      refused even with `--deviation`, because a test run has to be reproducible from a commit.
-    - **Reuse.** An arm is reused only if model, endpoint, settings, `max_turns`, `max_tokens` and the system-prompt
-      hash all match. Test arms must also have been run at `prereg-v1`. Tagged runs (smoke, tuning) are never
-      reused.
-    - **C1 drops** are listed in `c1_dropped` in `evals/models.yaml`. The H1 family is the roster minus that list,
-      so Holm's m is 7 minus the number dropped.
-    - **Majority rule.** With fewer than three complete runs, "pass" is still mean > 0.5, so 1 of 2 is a fail.
-    - **The request body** sends `provider.only` alongside `order`. It is stricter than `order` alone and has the
-      same effect with `allow_fallbacks: false`.
-    - **Endpoints checked** against OpenRouter's public model and endpoint listings on 2026-12-07:
-      - all 8 pinned endpoints exist, and their provider names, quantizations and prices match `evals/models.yaml`;
-      - every one accepts `reasoning` and tools;
-      - temperature is unsupported on Haiku 5.5 and GPT-6 Luna, as registered;
-      - each model's canonical slug (the ID plus a date) is recorded and accepted by the served-model check.
-- **D3 (2026-12-11, the user's decisions after the diagnostic runs; before the pilot and the freeze; dev data
-  only).** The diagnostics (`results/diagnostics-2026-12-11.md`: 13 arms × 8 dev cases, one per slice, $0.066; then
-  the C5 checks) raised four questions. The user decided:
-  1. **ANSWER instruction: revise it.** C5 applied once, on the diagnostic evidence rather than on the full pilot
-     as C5 describes, so the pilot measures the revised instruction. C5's one revision is used up.
-  2. **Grading: keep it strict.** Dev case ambiguity-009 has only one matching claim, a flaw in the
-     `ambiguity()` surname loop of `evals/build_cases.py`, and ambiguity-014 is arguable. The case review stays
-     with Task 3; the test split is not affected. Secondary outcome S8 (H1 without the ambiguity slice, no
-     decision) is pre-registered now, before any pilot or test data, so the effect of the slice can be seen.
-  3. **DeepSeek: drop it.** Its first-party endpoint is excluded by the account's privacy setting, and the
-     pinning rule allows no other.
-  4. **A more conservative design that spends less.** Mistral Small, Gemma 4 26B and GLM-5.3-Flash are removed.
-     Their list prices are above the reference's, and they are the rest of the registered C1 drop order. The
-     cut uses price, not scores: on the 8 diagnostic cases GLM scored 8/8, Mistral 5/8 and Gemma 3/8, so it does
-     not remove only weak models. Consequences:
-     - the roster is 4 models; H1 has 3 tests (Qwen3.7-Flash, GPT-6 Luna, Nemotron 3.5 Lightning vs Haiku 5.5);
-       the confirmatory family is 9 tests. The ablations are unchanged;
-     - with Holm's m = 3 instead of 7, the "inferior" decision needs less correction. "Non-inferior" uses only
-       the CI, so it is unchanged. Power per comparison is unchanged (102 cases);
-     - C1's drop order is Nemotron, then Luna;
-     - caps: total $7 (was $20), pilot $1.25 (was $4), tuning $1 (was $1.5), test $4 (was $12), from measured
-       costs. The projected spend is ≈ $3.4 including the $0.12 already spent.
-- **D4 (2026-12-11, the user's decisions after the dev pilot; before the freeze and any test data).** From
-  `results/pilot-calibration.md`:
-  1. **Task 6 skipped.** At most 2 of the 41 failing baseline episodes point at the tool descriptions; 40 are about
-     the ANSWER line. One round of tuning had little to fix and was unlikely to meet the admission rule. The full
-     descriptions stay as they are, and the $1 tuning cap is unspent.
-  2. **S9 added.** With strict grading, most dev failures were a right value under another key (e.g. `claim_count`
-     for `count`). S9 repeats H1 with a fixed alias rule so the write-up can show how much of each gap is key
-     naming. It is secondary, with no decision. It is written after seeing dev failures, and labelled that way.
-     The confirmatory H1 decisions are unchanged.
-  - Code: `lenient_values`, `task_success_lenient` in `evals/grade.py`; `SENSITIVITY` in `evals/compare.py`.
-    The ten pilot runs were re-graded to add the field; their strict grades are unchanged.
-  - On dev, lenient vs strict task success: Haiku 100.0 vs 99.0%, Luna 99.0 vs 95.9%, Qwen 86.7 vs 86.7%,
-    Nemotron 84.7 vs 76.5%.
-- **D5 (2026-12-11, case review, Task 3; before the freeze and any test data).** The review
-  (`evals/cases/review-notes.md`) found no wrong expected answer. It found five ambiguity cases where every
-  customer the request could mean gives the same answer, so answering directly is as right as asking: dev
-  ambiguity-009 and -014, test ambiguity-001, -007 and -010.
-  - Rule, in the generator (`Builder._same_answer`): such a case lists the direct answer in `alt_answers`, and
-    `evals/grade.py` accepts either the expected answer or an alternative, in strict and lenient grading. No other
-    case changed; the cases still regenerate identically.
-  - The two cases flagged first (dev ambiguity-009 and -014) came from the diagnostics. The rule was then applied
-    to every case, and the test cases it touches were found by the database, not by any model output.
-  - The dev pilot was re-graded: the baseline arms are unchanged; Qwen's three ablation arms gain one case each;
-    the ceiling flags are unchanged.
-  - S8 (H1 without the ambiguity slice) still reports how much the slice moves H1.
+| ID | When | Change |
+|---|---|---|
+| D0 | Before sign-off | OpenRouter instead of Claude-only models; non-inferiority against Haiku 5.5. |
+| D1 | Before sign-off | Grading stays deterministic: mailroom-dojo's statistics are ported, with no LLM judge. |
+| D2 | Before the freeze, no data | Build fixes: Luna's price corrected, per-split result indexes, budget and resume guards. |
+| D3 | After diagnostics, dev data only | Answer instruction revised once; DeepSeek, Mistral, Gemma and GLM dropped; caps cut to $7; S8 added. |
+| D4 | After the dev pilot | Description tuning (Task 6) skipped; S9 (lenient answer keys) added. |
+| D5 | Case review, before the freeze | Five ambiguity cases where every candidate gives the same answer also accept the direct answer. |
 
 Code: [github.com/Exios66/claims-desk-mcp](https://github.com/Exios66/claims-desk-mcp)
