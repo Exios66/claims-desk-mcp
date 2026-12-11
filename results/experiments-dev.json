@@ -1,0 +1,154 @@
+{
+  "1-models": {
+    "question": "H1: is each low-cost model non-inferior to the reference on task success?",
+    "split": "dev",
+    "arms": [
+      {
+        "label": "anthropic/claude-haiku-5.5 (full, 8 tools, json)",
+        "model": "anthropic/claude-haiku-5.5",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051048Z-anthropic_claude-haiku-5.5-dev"
+      },
+      {
+        "label": "qwen/qwen3.7-flash (full, 8 tools, json)",
+        "model": "qwen/qwen3.7-flash",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051133Z-qwen_qwen3.7-flash-dev"
+      },
+      {
+        "label": "openai/gpt-6-luna (full, 8 tools, json)",
+        "model": "openai/gpt-6-luna",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051259Z-openai_gpt-6-luna-dev"
+      },
+      {
+        "label": "nvidia/nemotron-3.5-lightning (full, 8 tools, json)",
+        "model": "nvidia/nemotron-3.5-lightning",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051354Z-nvidia_nemotron-3.5-lightning-dev"
+      }
+    ]
+  },
+  "2-descriptions": {
+    "question": "H2: do full tool descriptions beat one-liners?",
+    "split": "dev",
+    "arms": [
+      {
+        "label": "anthropic/claude-haiku-5.5 (full, 8 tools, json)",
+        "model": "anthropic/claude-haiku-5.5",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051048Z-anthropic_claude-haiku-5.5-dev"
+      },
+      {
+        "label": "anthropic/claude-haiku-5.5 (terse, 8 tools, json)",
+        "model": "anthropic/claude-haiku-5.5",
+        "descriptions": "terse",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051421Z-anthropic_claude-haiku-5.5-dev"
+      },
+      {
+        "label": "qwen/qwen3.7-flash (full, 8 tools, json)",
+        "model": "qwen/qwen3.7-flash",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051133Z-qwen_qwen3.7-flash-dev"
+      },
+      {
+        "label": "qwen/qwen3.7-flash (terse, 8 tools, json)",
+        "model": "qwen/qwen3.7-flash",
+        "descriptions": "terse",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051506Z-qwen_qwen3.7-flash-dev"
+      }
+    ]
+  },
+  "3-toolbox": {
+    "question": "H3: does first-tool selection degrade from 8 to 25 tools?",
+    "split": "dev",
+    "arms": [
+      {
+        "label": "anthropic/claude-haiku-5.5 (full, 8 tools, json)",
+        "model": "anthropic/claude-haiku-5.5",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051048Z-anthropic_claude-haiku-5.5-dev"
+      },
+      {
+        "label": "anthropic/claude-haiku-5.5 (full, 25 tools, json)",
+        "model": "anthropic/claude-haiku-5.5",
+        "descriptions": "full",
+        "decoys": true,
+        "result_format": "json",
+        "results": "20261211T051637Z-anthropic_claude-haiku-5.5-dev"
+      },
+      {
+        "label": "qwen/qwen3.7-flash (full, 8 tools, json)",
+        "model": "qwen/qwen3.7-flash",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051133Z-qwen_qwen3.7-flash-dev"
+      },
+      {
+        "label": "qwen/qwen3.7-flash (full, 25 tools, json)",
+        "model": "qwen/qwen3.7-flash",
+        "descriptions": "full",
+        "decoys": true,
+        "result_format": "json",
+        "results": "20261211T051726Z-qwen_qwen3.7-flash-dev"
+      }
+    ]
+  },
+  "4-results": {
+    "question": "H4: do structured results beat prose on tool-using cases?",
+    "split": "dev",
+    "arms": [
+      {
+        "label": "anthropic/claude-haiku-5.5 (full, 8 tools, json)",
+        "model": "anthropic/claude-haiku-5.5",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051048Z-anthropic_claude-haiku-5.5-dev"
+      },
+      {
+        "label": "anthropic/claude-haiku-5.5 (full, 8 tools, text)",
+        "model": "anthropic/claude-haiku-5.5",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "text",
+        "results": "20261211T051853Z-anthropic_claude-haiku-5.5-dev"
+      },
+      {
+        "label": "qwen/qwen3.7-flash (full, 8 tools, json)",
+        "model": "qwen/qwen3.7-flash",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "json",
+        "results": "20261211T051133Z-qwen_qwen3.7-flash-dev"
+      },
+      {
+        "label": "qwen/qwen3.7-flash (full, 8 tools, text)",
+        "model": "qwen/qwen3.7-flash",
+        "descriptions": "full",
+        "decoys": false,
+        "result_format": "text",
+        "results": "20261211T051937Z-qwen_qwen3.7-flash-dev"
+      }
+    ]
+  }
+}
