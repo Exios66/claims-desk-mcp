@@ -1,0 +1,62 @@
+{
+  "model": "qwen/qwen3.7-flash",
+  "backend": "openrouter",
+  "split": "dev",
+  "runs": 1,
+  "n_cases": 8,
+  "case_ids": [
+    "ambiguity-009",
+    "argument_extraction-001",
+    "confirmation-002",
+    "distractor-001",
+    "multi_step-001",
+    "no_tool-001",
+    "permission-001",
+    "single_lookup-002"
+  ],
+  "effort": "medium",
+  "strict": false,
+  "descriptions": "full",
+  "decoys": true,
+  "limited": true,
+  "result_format": "json",
+  "max_turns": 15,
+  "max_tokens": 16000,
+  "base_url": null,
+  "endpoint": {
+    "endpoint": "alibaba",
+    "provider_name": "Alibaba",
+    "quantization": "unknown",
+    "temperature": 0
+  },
+  "concurrency": 8,
+  "cases_file": "/home/user/claims-desk-mcp/evals/cases/dev.jsonl",
+  "cases_sha256": "77df6e7c10114972cdffe352d5ffdc96247894a7836ef66db4b3489e52bfcb3b",
+  "prompt_sha256": "726d28f91c27b4f57068f1e9bf8ee0641def3bc4c61281f4f861ac74b234b2cd",
+  "versions": {
+    "python": "3.13.18",
+    "anthropic": "2.17.0",
+    "openai": "3.65.0",
+    "mcp": "2.3.0"
+  },
+  "git_commit": "f86ed3b",
+  "git_tags": [],
+  "deviations": [],
+  "started_at": "20261211T032617Z",
+  "tag": "diag",
+  "status": "complete",
+  "remaining_pairs": 0,
+  "finished_at": "20261211T032629Z",
+  "sessions": [
+    {
+      "started_at": "20261211T032617Z",
+      "status": "complete",
+      "pairs_attempted": 8,
+      "spent_usd": 0.002101,
+      "wall_s": 12.3,
+      "git_commit": "f86ed3b"
+    }
+  ],
+  "final": true,
+  "wall_s": 12.3
+}
