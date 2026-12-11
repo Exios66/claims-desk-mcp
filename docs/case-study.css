@@ -1,0 +1,8 @@
+/* Pandoc gives a wide pipe table equal-width columns, which wraps short numbers onto several lines.
+   Let the browser size each column to its content instead. */
+table col { width: auto !important; }
+table { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+td, th { vertical-align: top; }
+td small { display: block; opacity: 0.8; }
+/* Figures: keep the SVGs at their natural width, never wider than the column. */
+img.light-content, img.dark-content { max-width: 100%; height: auto; }

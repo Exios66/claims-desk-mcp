@@ -360,45 +360,70 @@ def sensitivity_h1(results: Path = RESULTS, metric: str = "task_success_non_ambi
 
 
 def sensitivity_markdown(rows: list[Row], note: str = "") -> str:
-    lines = ["| Test | n | Δ (pp) | 95% CI (pp) | NF (pp) | CI lower bound above −{m:.0f} pp? |".format(
-        m=100 * prereg("statistics.ni_margin")), "|---|---|---|---|---|---|"]
+    r = roster()
+    lines = ["| Candidate vs {ref} | n | Δ (pp) | 95% CI (pp) | NF (pp) | Lower bound above −{m:.0f} pp? |".format(
+        ref=r.get(r.reference).label, m=100 * prereg("statistics.ni_margin")), "|---|--:|--:|--:|--:|---|"]
     for row in rows:
         c = row.comparison
         if c is None:
-            lines.append(f"| {row.family} · {row.test} | — | — | — | — | not run |")
+            lines.append(f"| {_label(row.model)} | — | — | — | — | not run |")
             continue
-        ci = "—" if c.ci_lo is None else f"[{_pp(c.ci_lo)}, {_pp(c.ci_hi)}]"
+        ci = "—" if c.ci_lo is None else f"[{_pp(c.ci_lo)},\u00a0{_pp(c.ci_hi)}]"
         within = "—" if c.ci_lo is None else ("yes" if c.ci_lo > -prereg("statistics.ni_margin") else "no")
-        lines.append(f"| {row.family} · {row.test} | {c.n_pairs} | {_pp(c.delta)} | {ci} | {100 * c.noise_floor:.1f} "
+        lines.append(f"| {_label(row.model)} | {c.n_pairs} | {_pp(c.delta)} | {ci} | {100 * c.noise_floor:.1f} "
                      f"| {within} |")
     return "\n".join(lines) + (
         f"\n\n{note} Descriptive only: no Holm correction and no decision; the confirmatory H1 decisions stand as "
         "graded (strict grading, all cases).\n")
 
 
+def _label(model: str) -> str:
+    try:
+        return roster().get(model).label
+    except (KeyError, AttributeError):
+        return model
+
+
+def _p(x: float | None) -> str:
+    return "—" if x is None else ("<0.001" if x < 0.001 else f"{x:.3f}")
+
+
 def _pp(x: float | None) -> str:
     return "—" if x is None else f"{100 * x:+.1f}"
 
 
+# What each family measures, for the table's footnote (the per-row label carries only the comparison).
+FAMILY_METRIC = {"H1": "task success, all cases, candidate minus the reference",
+                 "H2": "task success, all cases, full minus one-line descriptions",
+                 "H3": "first tool right, tool-using cases, 8 minus 25 tools",
+                 "H4": "task success, tool-using cases, JSON minus prose results"}
+
+
 def confirmatory_markdown(rows: list[Row]) -> str:
-    lines = ["| Test | n | Δ (pp) | 95% CI (pp) | NF (pp) | p | Holm p | Decision | Note |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    r = roster()
+    ref = r.get(r.reference).label
+    lines = ["| Test | Model | n | Δ (pp) | 95% CI (pp) | NF (pp) | p (Holm) | Decision |",
+             "|---|---|--:|--:|--:|--:|--:|---|"]
     for row in rows:
         c = row.comparison
+        model = _label(row.model) + (f" vs {ref}" if row.family == "H1" else "")
         if c is None:
-            lines.append(f"| {row.family} · {row.test} | — | — | — | — | — | — | not run | |")
+            lines.append(f"| {row.family} | {model} | — | — | — | — | — | not run |")
             continue
-        ci = "—" if c.ci_lo is None else f"[{_pp(c.ci_lo)}, {_pp(c.ci_hi)}]"
-        holm_p = "—" if row.p_holm is None else f"{row.p_holm:.3f}"
-        lines.append(f"| {row.family} · {row.test} | {c.n_pairs} | {_pp(c.delta)} | {ci} | {100 * c.noise_floor:.1f} "
-                     f"| {c.p:.3f} | {holm_p} | **{row.decision}** | {row.note} |")
+        ci = "—" if c.ci_lo is None else f"[{_pp(c.ci_lo)},\u00a0{_pp(c.ci_hi)}]"
+        decision = f"**{row.decision}**" + (f"<br><small>{row.note}</small>" if row.note else "")
+        lines.append(f"| {row.family} | {model} | {c.n_pairs} | {_pp(c.delta)} | {ci} | {100 * c.noise_floor:.1f} "
+                     f"| {_p(c.p)}\u00a0({_p(row.p_holm)}) | {decision} |")
     ni = 100 * prereg("statistics.ni_margin")
     sesoi = 100 * prereg("statistics.sesoi")
+    measures = "; ".join(f"{fam}: {what}" for fam, what in FAMILY_METRIC.items() if any(x.family == fam for x in rows))
     return "\n".join(lines) + (
-        f"\n\nΔ is the arm predicted better (H1: the candidate) minus the other, in percentage points of per-case "
-        f"success. CI: paired percentile bootstrap, {prereg('statistics.n_boot')} resamples, seed "
-        f"{prereg('statistics.seed')}. p: exact McNemar on majority pass/fail; Holm within each family. NF: noise "
-        f"floor. H1 non-inferiority margin −{ni:.0f} pp; H2–H4 smallest effect of interest +{sesoi:.0f} pp.\n")
+        f"\n\nWhat each Δ measures — {measures}. "
+        f"In every case the arm predicted better comes first; Δ is in percentage points of per-case success. "
+        f"CI: paired percentile bootstrap, {prereg('statistics.n_boot')} resamples, seed "
+        f"{prereg('statistics.seed')}. p: exact McNemar on majority pass/fail, with the Holm-adjusted value (within "
+        f"each family) in brackets. NF: noise floor. H1 non-inferiority margin −{ni:.0f} pp; H2–H4 smallest effect "
+        f"of interest +{sesoi:.0f} pp.\n")
 
 
 def write_confirmatory(results: Path = RESULTS, out: Path = OUT) -> Path | None:

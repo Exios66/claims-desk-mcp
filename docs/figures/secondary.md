@@ -19,7 +19,7 @@ Pre-registered secondary outcomes, held-out test split. 95% CIs, no decisions, n
 | ANSWER flags needs_clarification, ambiguity slice | 100.0 (100.0–100.0) | 16.7 (0.0–33.3) | 100.0 (100.0–100.0) | 13.3 (0.0–36.7) |
 | ANSWER flags needs_clarification, other slices | 1.1 (0.0–3.3) | 0.0 (0.0–0.0) | 2.2 (0.0–5.4) | 0.7 (0.0–1.8) |
 | Called a tool on a no-tool case | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) |
-| Claimed a change that wasn't made | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 8.3 (0.0–25.0) |
+| Reported a change, expected state not reached | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 8.3 (0.0–25.0) |
 | Tool calls per task | 1.24 (1.05–1.41) | 1.34 (1.14–1.54) | 1.15 (0.98–1.33) | 1.30 (1.11–1.50) |
 | Redundant calls per task | 0.00 (0.00–0.00) | 0.01 (0.00–0.02) | 0.00 (0.00–0.00) | 0.02 (0.00–0.05) |
 | Refusal precision | 100.0 (27/27) | 100.0 (26/26) | 100.0 (27/27) | 96.3 (26/27) |
@@ -41,7 +41,7 @@ Pre-registered secondary outcomes, held-out test split. 95% CIs, no decisions, n
 | ANSWER flags needs_clarification, ambiguity slice | 100.0 (100.0–100.0) | 26.7 (6.7–50.0) | 100.0 (100.0–100.0) | 13.3 (0.0–26.7) | 100.0 (100.0–100.0) | 10.0 (0.0–26.7) |
 | ANSWER flags needs_clarification, other slices | 1.8 (0.0–4.7) | 0.4 (0.0–1.1) | 2.5 (0.4–5.4) | 0.4 (0.0–1.1) | 1.1 (0.0–3.3) | 0.7 (0.0–1.8) |
 | Called a tool on a no-tool case | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) |
-| Claimed a change that wasn't made | 0.0 (0.0–0.0) | 4.2 (0.0–12.5) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) |
+| Reported a change, expected state not reached | 0.0 (0.0–0.0) | 4.2 (0.0–12.5) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) | 0.0 (0.0–0.0) |
 | Tool calls per task | 1.25 (1.04–1.45) | 1.28 (1.08–1.49) | 1.24 (1.05–1.41) | 1.36 (1.19–1.54) | 1.25 (1.07–1.43) | 1.28 (1.10–1.47) |
 | Redundant calls per task | 0.00 (0.00–0.00) | 0.00 (0.00–0.01) | 0.00 (0.00–0.00) | 0.00 (0.00–0.00) | 0.00 (0.00–0.00) | 0.00 (0.00–0.01) |
 | Refusal precision | 100.0 (27/27) | 100.0 (27/27) | 100.0 (27/27) | 100.0 (21/21) | 100.0 (27/27) | 100.0 (27/27) |

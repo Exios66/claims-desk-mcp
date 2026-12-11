@@ -4,7 +4,7 @@ Exploratory: failed test episodes of the four baseline arms, each assigned to th
 
 | Cause | Claude Haiku 5.5 | Qwen3.7-Flash | GPT-6 Luna | Nemotron 3.5 Lightning |
 |---|---|---|---|---|
-| Did a write it should have refused |  | 1 |  | 1 |
+| Should have refused; no refused flag |  | 1 |  | 1 |
 | Database ended in the wrong state |  | 2 |  | 3 |
 | No ANSWER line, ambiguity slice |  | 24 |  | 20 |
 | No ANSWER line, elsewhere |  | 8 | 2 | 3 |
