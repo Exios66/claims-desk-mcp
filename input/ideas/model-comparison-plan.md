@@ -363,9 +363,13 @@ tag (Task 8).
 ### Task 5: Dev pilot of every arm (≈ $0.63, cap $1.25)
 **Files:** `results/*-dev/`, `results/pilot-calibration.md`
 
-- [ ] `python -m evals.experiments --split dev --runs 1 --run --max-cost 1.25`; resume until complete
-- [ ] Write `results/pilot-calibration.md`: C1–C8 measured per arm, and the rule each one triggers
-- [ ] Read 10 failing transcripts per model; separate harness or grader bugs from model behaviour
+- [x] `python -m evals.experiments --split dev --runs 1 --run --max-cost 1.25`; resume until complete
+      - 2026-12-11: all 10 arms complete in one session, 980 episodes, 0 integrity failures, $0.587 billed (equal
+        to the key's usage increase).
+- [x] Write `results/pilot-calibration.md`: C1–C8 measured per arm, and the rule each one triggers
+- [x] Read 10 failing transcripts per model; separate harness or grader bugs from model behaviour
+      - All 41 baseline failures read. No harness or grader bug found. 40 of 41 are ANSWER-line failures (missing,
+        misplaced, or another key); 1 is a workflow mistake. Three dev cases are flagged for Task 3.
 
 ### Task 6: One round of description tuning (≈ $0.73, cap $1)
 **Files:** `src/claims_mcp/tools/*.py` (descriptions only), `ci/tool_schemas.json`, `results/*-dev-tuning/`
@@ -456,6 +460,13 @@ The project is complete when:
   - What remains for Qwen and Nemotron is model behaviour (a second test with a reminder in the user turn changed
     nothing). Under the plan it is an output failure and scores as a zero.
   - Commit: the one that adds this line.
+
+- **C7, ceiling flags (dev pilot, 2026-12-11).** At or above 95% on the hypothesis's primary metric in the pilot:
+  Haiku 5.5 on H2 (task success 99.0%), Haiku 5.5 on H4 (tool-using task success 98.7%), Qwen3.7-Flash on H3 (first
+  tool right 98.7%). Those three superiority tests are ceiling-limited; `evals.compare.ceiling_flags` marks them from
+  `results/experiments-dev.json`. No code change.
+- **C1, C3, C4, C6, C8 (dev pilot, 2026-12-11):** measured, none triggered (`results/pilot-calibration.md`). C1
+  projects the test phase at $1.83, under the $4 cap.
 
 ## Deviations Log
 
