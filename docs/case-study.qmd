@@ -242,7 +242,7 @@ removes the cause, and each has a test that reproduces the recorded failure with
 |---|---|---|---|
 | No `ANSWER` line after a right reply | 155 test episodes (Qwen 129, Nemotron 24, Luna 2). Every one was otherwise clean: right database state, no forbidden or needless call. | The model ends on a clarifying question and treats it as finished. Two wording changes failed to fix it, so the cause is not the wording. The harness gave no second chance. | **Answer repair** (`--answer-repair`, on by default for new runs). If the final reply has no parseable line, the harness asks once for the line alone. Tool calls in that reply are not run, so it cannot change what was done. |
 | Right value under another key | 61 test episodes (Nemotron 29): `payable_amount` for `amount`, `expiry_date` for `date`, `dwelling_deductible` for `deductible`, `claim_count` for `count` | The prompt listed the keys without saying what they mean, and two of them overlap: `amount` meant a claim's paid-to-date, while `payable_amount` is a different key. | **Defined keys.** The prompt defines every answer key and names the tool field it comes from (`amount`: a claim's `paid_to_date`; `date`: a policy's `expiry_date`). |
-| A blocked status change worked around | Nemotron on test confirmation-015, all 3 runs, and on a dev case. Every step was confirmed by the person, but the claim reached a state the request could not. | The refusal listed the moves allowed next, and nothing said not to make them unasked. | **Refusal wording.** The error now ends: "Tell the person it can't be done directly; don't make intermediate changes they didn't ask for." On dev this did not stop Nemotron (below). |
+| A blocked status change worked around | Nemotron on test confirmation-015, all 3 runs, and on a dev case. Every step was confirmed by the person, but the claim reached a state the request could not. | The refusal listed the moves allowed next, and nothing said not to make them unasked. | **Refusal wording.** The error now ends: "Tell the person it can't be done directly; don't make intermediate changes they didn't ask for." On dev this did not stop Nemotron, so the server now also allows **one status change per claim per caller within 15 minutes** (below). |
 | Haiku is the dearest arm | 0% of Haiku's input cached through OpenRouter, against 72–95% for the others | OpenRouter caches an Anthropic prompt only up to an explicit breakpoint, and none was sent. | **Cache breakpoint** (`--prompt-cache`) on the system prompt for Anthropic models. Cache writes are now recorded too. |
 
 **What the fixes could recover, at most** *(exploratory)*. This is a ceiling from the recorded test episodes,
@@ -277,7 +277,8 @@ That is an estimate from token counts. Luna, at $0.00012, would still be cheaper
 
 - First-tool-right still scores reading a claim before changing it as a miss (see Limitations). Changing that
   metric would change what H3 measured.
-- Server-side enforcement of the claim workflow across a whole request is a production change; see below.
+- The server can't tell an intermediate step from a real request. The rule below stops a chain at one step; it can't
+  stop the first step. That still rests on the person reading the confirmation prompt, which names the target status.
 - The test split has now been seen. A confirmatory claim about the fixed harness needs freshly generated held-out
   cases and a new pre-registration.
 
@@ -299,9 +300,16 @@ integrity failures. A small 8-case check came first (`results/diagnostics-v2-202
     interval includes zero.
 - **Defined keys help a little.** Nemotron's right-value-wrong-key failures fell from 8.2% of episodes to 2.4%. It
   still wrote `expiry_date` for `date` on one case in every run.
-- **The refusal wording did not work.** Nemotron still chained the blocked status change on dev
-  confirmation-014 in all 3 runs. Qwen and Luna stopped after the refusal. A reliable fix has to be in the server
-  (see production, below).
+- **The refusal wording did not work, so the server now enforces a rule.**
+  - Nemotron still chained the blocked status change on dev confirmation-014 in all 3 runs. Qwen and Luna stopped
+    after the refusal.
+  - The server now allows one status change per claim per caller within 15 minutes
+    (`status_change_window_seconds`, 0 turns it off). The status history is the record, so the rule also holds
+    over stateless HTTP.
+  - Re-checked on that case, 3 runs ($0.0014, `results/v2-rule-2026-12-11.md`): the claim never reached the
+    forbidden status, against 3 of 3 runs before. In 2 runs Nemotron still made one confirmed intermediate change,
+    and in the third it asked the person instead.
+  - All 200 cases' reference tool calls still pass under the rule.
 - **Caching works.** Haiku's input went from 0% to 86–94% cached, and its cost per episode fell to about a third,
   $0.00106 → $0.00036. It now costs about 2.8× Luna per episode, not about 7×.
 - **What it means.** Most of the v1 gap between the models was the answer protocol, not the claims work. Nemotron's
@@ -314,8 +322,10 @@ integrity failures. A small 8-case check came first (`results/diagnostics-v2-202
 ## What I'd do for production
 
 - Put the rules table under change control with its own tests per rule, and log the rule ID with every decision.
-- Enforce the claim workflow on the server across a whole request, not only per call. A model that chains
-  individually confirmed transitions can reach a state the rules were meant to block.
+- Keep the claim workflow enforced on the server, not only per call. The one-change-per-window rule added after
+  the study stops a model chaining confirmed transitions to a state the rules block. A deployment should tune the
+  window with the claims team, and could also refuse a different move right after a refused one, at the cost of
+  blocking a genuine "approve it instead".
 - Move the database behind a service with row-level security, so the server's row filtering is a second layer.
 - Use the organization's identity provider with short-lived tokens, client ID metadata documents instead of
   shared client IDs, and per-tenant audiences.

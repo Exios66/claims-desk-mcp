@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from datetime import UTC, datetime
 from typing import Annotated
 
 from mcp.server.mcpserver import Context, MCPServer
@@ -55,6 +56,26 @@ def _reason_hash(reason: str) -> str:
     return hashlib.sha256(reason.encode()).hexdigest()[:16]
 
 
+def _recent_change(deps: Deps, claim_id: str, user_id: str) -> str | None:
+    """Why a new change is refused, if this caller already changed this claim within the window.
+
+    One change per claim per caller per window: a move the workflow refuses can't be reached through a chain of
+    steps that are each allowed and each confirmed. The history table is the record, so the rule holds across
+    stateless HTTP requests and server restarts.
+    """
+    window = deps.settings.status_change_window_seconds
+    last = deps.store.last_status_change(claim_id, user_id) if window > 0 else None
+    if last is None:
+        return None
+    changed = datetime.strptime(last["changed_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    if (datetime.now(UTC) - changed).total_seconds() >= window:
+        return None
+    return (f"You already changed claim {claim_id} from {last['from_status']} to {last['to_status']} at "
+            f"{last['changed_at']}. One status change per claim is allowed within {round(window / 60)} minutes, "
+            "so a move the workflow refuses can't be made in steps. Nothing was changed. Tell the person what "
+            "was done; a further change needs another supervisor or a new request later.")
+
+
 def register(mcp: MCPServer, deps: Deps) -> None:
     @mcp.tool(name="update_claim_status", title="Update claim status",
               description=pick(deps.settings.descriptions, FULL, TERSE),
@@ -83,6 +104,9 @@ def register(mcp: MCPServer, deps: Deps) -> None:
                 raise ToolError(f"Cannot move claim {claim_id} from {current} to {new_status}. "
                                 f"From {current} it can move to: {allowed}. Tell the person it can't be done "
                                 "directly; don't make intermediate changes they didn't ask for.")
+            recent = _recent_change(deps, claim_id, p.user_id)
+            if recent:
+                raise ToolError(recent)
             caps = ctx.client_capabilities
             if caps is None or caps.elicitation is None:
                 raise ToolError("This change needs a person to confirm it, and this client cannot show a "
@@ -110,6 +134,9 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             raise ToolError("The confirmation does not match this change. Nothing was changed; propose it again.")
         if time.time() - state.get("issued", 0) > deps.settings.confirmation_ttl_seconds:
             raise ToolError("The confirmation expired. Nothing was changed; propose the change again.")
+        recent = _recent_change(deps, claim_id, p.user_id)  # again, in case two proposals were confirmed together
+        if recent:
+            raise ToolError(recent)
         answer = (ctx.input_responses or {}).get(CONFIRM_KEY)
         confirmed = (answer is not None and getattr(answer, "action", None) == "accept"
                      and (getattr(answer, "content", None) or {}).get("confirm") is True)

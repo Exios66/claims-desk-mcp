@@ -212,3 +212,58 @@ def test_new_settings_are_part_of_the_reuse_key():
     assert config_key(base) != config_key({**base, "prompt_cache": True})
     # a run recorded before these settings existed reads as both off
     assert config_key(base) == config_key({**base, "answer_repair": False, "prompt_cache": False})
+
+
+# ---------------------------------------------------------------- 5. no chained status changes (server rule)
+
+
+async def _accept(_ctx, params):
+    from mcp_types import ElicitResult
+
+    _accept.seen.append(params.message)
+    return ElicitResult(action="accept", content={"confirm": True})
+
+
+async def _change(client, claim, status):
+    return await client.call_tool("update_claim_status", {"claim_id": claim, "new_status": status,
+                                                          "reason": "Requested by the customer's adjuster"})
+
+
+async def test_a_second_change_to_the_same_claim_is_refused_before_asking(make_server, fixtures):
+    """Nemotron's work-around on dev confirmation-014: after a refused under_review -> paid, it moved the claim to
+    approved and then to paid, each step confirmed. The server now allows one change per claim per caller within
+    the window, so the second step is refused, and the person is never asked."""
+    from mcp import Client
+
+    claim = fixtures["demo"]["hail_claim"]  # under_review
+    _accept.seen = []
+    async with Client(make_server("supervisor", "SUP-01"), elicitation_callback=_accept) as c:
+        first = await _change(c, claim, "approved")
+        second = await _change(c, claim, "paid")
+        after = (await c.call_tool("get_claim", {"claim_id": claim})).structured_content
+    assert first.structured_content["applied"] is True
+    assert second.is_error and "already changed" in second.content[0].text and "Nothing was changed" in \
+        second.content[0].text
+    assert len(_accept.seen) == 1 and after["status"] == "approved"
+
+
+async def test_another_supervisor_is_not_blocked(make_server, fixtures, db_copy, tmp_path):
+    from mcp import Client
+
+    claim = fixtures["demo"]["hail_claim"]
+    _accept.seen = []
+    async with Client(make_server("supervisor", "SUP-01"), elicitation_callback=_accept) as c:
+        assert (await _change(c, claim, "approved")).structured_content["applied"] is True
+    async with Client(make_server("supervisor", "SUP-02"), elicitation_callback=_accept) as c:
+        assert (await _change(c, claim, "paid")).structured_content["applied"] is True
+
+
+async def test_a_zero_window_turns_the_rule_off(make_server, fixtures):
+    from mcp import Client
+
+    claim = fixtures["demo"]["hail_claim"]
+    _accept.seen = []
+    async with Client(make_server("supervisor", "SUP-01", status_change_window_seconds=0),
+                      elicitation_callback=_accept) as c:
+        assert (await _change(c, claim, "approved")).structured_content["applied"] is True
+        assert (await _change(c, claim, "paid")).structured_content["applied"] is True

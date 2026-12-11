@@ -86,6 +86,9 @@ the description-quality experiment.
   with `confirm: true`. The pending change travels in `requestState`, which the SDK seals with AES-GCM and binds
   to the original request, so a replayed or edited confirmation is rejected. Clients that can't show a prompt
   get an error, not a silent apply.
+- **No chained status changes.** A caller can change a claim's status once within 15 minutes
+  (`CLAIMS_STATUS_CHANGE_WINDOW_S`, 0 turns this off). A move the workflow refuses therefore can't be reached
+  through a series of steps that are each allowed and each confirmed. The eval caught a model doing exactly that.
 - **Audit.** Every call writes a JSON line (time, caller, role, tool, argument hash, status, latency) to
   `var/audit.jsonl`; notes and status changes add a line with before and after values.
 - **Hardening.** Per-caller rate limit, argument size cap, parameterized SQL only, tool errors returned as

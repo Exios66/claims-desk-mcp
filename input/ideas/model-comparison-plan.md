@@ -659,3 +659,7 @@ in `docs/case-study.qmd`, section "After the study: fixing the weak points".
   configurations, tagged `v2-dev`): answer repair raises Qwen 86.7 → 98.6% and Nemotron 76.5 → 90.8%. The refusal
   wording did not stop Nemotron's chained status change. Haiku's cost per episode is about a third of before.
   Report: `results/v2-dev-2026-12-11.md`.
+- **Server rule** (the user's decision, 2026-12-11): one status change per claim per caller within 15 minutes
+  (`status_change_window_seconds`). Re-checked on Nemotron and dev confirmation-014, 3 runs, $0.0014: the forbidden
+  status was never reached (3 of 3 before). In 2 runs one intermediate change was still made. Report:
+  `results/v2-rule-2026-12-11.md`.

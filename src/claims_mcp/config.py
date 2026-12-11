@@ -22,6 +22,9 @@ class Settings:
     max_argument_bytes: int = 8_192
     descriptions: str = "full"          # "full" or "terse" (experiment 2)
     confirmation_ttl_seconds: float = 300.0
+    # One status change per claim per caller within this window; 0 turns the rule off. It stops a refused move
+    # being reached through a chain of individually confirmed steps (case study, "After the study").
+    status_change_window_seconds: float = 900.0
     decoys: bool = False                # add 17 decoy tools (experiment 3)
 
     @classmethod
@@ -37,6 +40,7 @@ class Settings:
             max_argument_bytes=int(os.environ.get("CLAIMS_MAX_ARG_BYTES", "8192")),
             descriptions=os.environ.get("CLAIMS_DESCRIPTIONS", "full"),
             decoys=os.environ.get("CLAIMS_DECOYS", "") in ("1", "true", "yes"),
+            status_change_window_seconds=float(os.environ.get("CLAIMS_STATUS_CHANGE_WINDOW_S", "900")),
         )
 
 
