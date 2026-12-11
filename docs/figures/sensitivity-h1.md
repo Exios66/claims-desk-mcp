@@ -1,6 +1,6 @@
 Secondary H1 analyses, held-out test split (no decisions).
 
-## S8
+#### S8
 
 | Test | n | Δ (pp) | 95% CI (pp) | NF (pp) | Within −8 pp margin? |
 |---|---|---|---|---|---|
@@ -10,7 +10,7 @@ Secondary H1 analyses, held-out test split (no decisions).
 
 Secondary analysis S8: H1 repeated without the ambiguity slice, whose dev cases had a generator flaw. Descriptive only: no Holm correction and no decision; the confirmatory H1 decisions stand as graded (strict grading, all cases).
 
-## S9
+#### S9
 
 | Test | n | Δ (pp) | 95% CI (pp) | NF (pp) | Within −8 pp margin? |
 |---|---|---|---|---|---|

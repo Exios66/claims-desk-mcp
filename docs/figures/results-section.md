@@ -2,13 +2,15 @@
 
 Runs: 10, at commit(s) `db92421`.
 
+Degraded arms (more than the registered share of episodes never completed): none.
+
 ### Confirmatory tests
 
-The pre-registered tests, decided by the rules written before any test-split data. Everything after this table is secondary or exploratory.
+The pre-registered tests, decided by the rules written before any test-split data.
 
 {{< include figures/confirmatory.md >}}
 
-### Tool use by model
+#### Tool use by model (H1)
 
 ![Experiment 1. Held-out test cases, three runs per case.](figures/success-by-model-light.svg){.light-content}
 ![Experiment 1. Held-out test cases, three runs per case.](figures/success-by-model-dark.svg){.dark-content}
@@ -17,25 +19,7 @@ The pre-registered tests, decided by the rules written before any test-split dat
 {{< include figures/success-by-model.md >}}
 :::
 
-### Where the errors are
-
-![Experiment 1. An episode can count under more than one error type.](figures/error-types-light.svg){.light-content}
-![Experiment 1. An episode can count under more than one error type.](figures/error-types-dark.svg){.dark-content}
-
-::: {.callout-note collapse="true" title="Table view"}
-{{< include figures/error-types.md >}}
-:::
-
-### Cost per successful task
-
-![Experiment 1. The open-weight model's cost is GPU time.](figures/cost-vs-success-light.svg){.light-content}
-![Experiment 1. The open-weight model's cost is GPU time.](figures/cost-vs-success-dark.svg){.dark-content}
-
-::: {.callout-note collapse="true" title="Table view"}
-{{< include figures/cost-vs-success.md >}}
-:::
-
-### Tool descriptions
+#### Tool descriptions (H2)
 
 ![Experiment 2. Same tools, one-line vs full descriptions.](figures/descriptions-light.svg){.light-content}
 ![Experiment 2. Same tools, one-line vs full descriptions.](figures/descriptions-dark.svg){.dark-content}
@@ -44,7 +28,7 @@ The pre-registered tests, decided by the rules written before any test-split dat
 {{< include figures/descriptions.md >}}
 :::
 
-### Toolbox size
+#### Toolbox size (H3)
 
 ![Experiment 3. The same tasks with 17 decoy tools added.](figures/toolbox-size-light.svg){.light-content}
 ![Experiment 3. The same tasks with 17 decoy tools added.](figures/toolbox-size-dark.svg){.dark-content}
@@ -53,7 +37,13 @@ The pre-registered tests, decided by the rules written before any test-split dat
 {{< include figures/toolbox-size.md >}}
 :::
 
-### Structured vs prose results
+### Secondary outcomes
+
+Pre-specified, with 95% intervals and no decisions.
+
+{{< include figures/sensitivity-h1.md >}}
+
+#### Structured vs prose results (S2)
 
 ![Experiment 4, secondary outcome S2: multi-step slice.](figures/result-format-light.svg){.light-content}
 ![Experiment 4, secondary outcome S2: multi-step slice.](figures/result-format-dark.svg){.dark-content}
@@ -61,4 +51,32 @@ The pre-registered tests, decided by the rules written before any test-split dat
 ::: {.callout-note collapse="true" title="Table view"}
 {{< include figures/result-format.md >}}
 :::
+
+#### Cost per successful task (S5)
+
+![Experiment 1, secondary outcome S5. Billed cost as OpenRouter reports it.](figures/cost-vs-success-light.svg){.light-content}
+![Experiment 1, secondary outcome S5. Billed cost as OpenRouter reports it.](figures/cost-vs-success-dark.svg){.dark-content}
+
+::: {.callout-note collapse="true" title="Table view"}
+{{< include figures/cost-vs-success.md >}}
+:::
+
+::: {.callout-note collapse="true" title="S1–S7 in full"}
+{{< include figures/secondary.md >}}
+:::
+
+### Exploratory
+
+Not pre-registered: description only.
+
+#### Where the errors are
+
+![Experiment 1, exploratory. An episode can count under more than one error type.](figures/error-types-light.svg){.light-content}
+![Experiment 1, exploratory. An episode can count under more than one error type.](figures/error-types-dark.svg){.dark-content}
+
+::: {.callout-note collapse="true" title="Table view"}
+{{< include figures/error-types.md >}}
+:::
+
+{{< include figures/exploratory-failures.md >}}
 

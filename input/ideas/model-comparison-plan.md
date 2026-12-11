@@ -359,7 +359,7 @@ tag (Task 8).
 
 - [x] Save the OpenRouter credential to this environment (secure form; never pasted in chat)
 - [x] For each roster model: run the dev split with `--limit 3`, `--tag smoke` and `--max-cost 0.25`
-- [ ] Check each model: no 4xx errors; served provider = pinned; billed cost present; ANSWER parsed; tool calls
+- [x] Check each model: no 4xx errors; served provider = pinned; billed cost present; ANSWER parsed; tool calls
       well-formed. A failure here goes to C3.
       - 2026-12-11, 6 of 8 pass the infrastructure checks: served provider = pinned on every turn, billed cost on
         every turn, no errors. Smoke spend $0.012.
@@ -369,6 +369,8 @@ tag (Task 8).
       - The ANSWER line was not parsed in 3 of 3 episodes for Qwen3.7-Flash and for Nemotron, a format cause.
         All three smoke cases are from the ambiguity slice. Followed up in the diagnostics
         (`results/diagnostics-2026-12-11.md`); C5 applied (see Calibration applied).
+      - Resolved before the pilot: every remaining model passes the infrastructure checks, and the ANSWER-line
+        misses are output failures under C5, not smoke failures.
 
 ### Task 5: Dev pilot of every arm (≈ $0.63, cap $1.25)
 **Files:** `results/*-dev/`, `results/pilot-calibration.md`
@@ -443,15 +445,25 @@ tag (Task 8).
 ### Task 11: Write up
 **Files:** `docs/case-study.qmd`
 
-- [ ] Results: confirmatory table, then secondary outcomes, then exploratory material, each labelled
-- [ ] Limitations:
+- [x] Results: confirmatory table, then secondary outcomes, then exploratory material, each labelled
+- [x] Limitations:
   - the MDE table;
   - temperature asymmetry; effort mapping across providers;
   - pinning and its cost;
   - the cost-truth ratio (C2) and refusals (C6);
   - the ANSWER-line instruction;
   - degraded arms.
-- [ ] Deviations: copy the Deviations Log
+- [x] Deviations: copy the Deviations Log
+- 2026-12-11: `docs/case-study.qmd` rewritten: How it's measured, Results ("In brief", the generated section,
+  exploratory reading), What I'd do for production, Limitations (every item above, plus ceilings, metric
+  definitions, the case review and the local-only tag), and the Deviations Log D0–D5 copied verbatim.
+  - New `evals/secondary.py` writes the pre-specified secondary outcomes S1–S7 (`docs/figures/secondary.md`) and
+    an exploratory failure breakdown (`docs/figures/exploratory-failures.md`); `evals.report` calls it and orders
+    `results-section.md` as confirmatory, secondary, exploratory. Analysis code only: no grade, metric or
+    decision changed, and `confirmatory.md` is unchanged.
+  - S5's cheapest-route list prices were read from OpenRouter's endpoint listings on 2026-12-11
+    (`results/list-prices-2026-12-11.json`), at no cost.
+  - Rendered with Quarto 1.11.9 (from PyPI, in a scratch environment): no warnings, every include resolved.
 
 ## Verification
 
@@ -464,7 +476,7 @@ The project is complete when:
       case sha, and served provider = pinned on every turn
 - [x] `docs/figures/confirmatory.md` gives a decision for all 9 confirmatory tests
 - [x] Total billed spend ≤ $7, summed from every `episodes.jsonl` (all attempts): $2.47
-- [ ] `docs/case-study.qmd` renders and has no placeholder Results section
+- [x] `docs/case-study.qmd` renders and has no placeholder Results section (Quarto 1.11.9, 2026-12-11)
 
 ## Calibration applied
 

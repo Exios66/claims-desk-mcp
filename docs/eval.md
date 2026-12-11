@@ -166,8 +166,12 @@ python -m evals.compare --confirmatory
 `python -m evals.report` turns `results/experiments-test.json` (or `--split dev`) into the case study's figures, as
 light and dark SVGs. They use a validated colour-blind-safe palette with direct labels: Haiku 5.5 blue,
 Qwen3.7-Flash orange, the rest neutral. Each figure gets a table view, and arms marked degraded are labelled. The
-report also writes the confirmatory table and `docs/figures/results-section.md`, which the case study includes,
-confirmatory tests first.
+report also writes the confirmatory table, the secondary H1 analyses S8 and S9 (`sensitivity-h1.md`), the other
+secondary outcomes S1–S7 (`secondary.md`, from `evals/secondary.py`, which also runs alone as
+`python -m evals.secondary`), an exploratory failure breakdown (`exploratory-failures.md`), and
+`docs/figures/results-section.md`. The case study includes that section, which lists confirmatory tests first, then
+secondary outcomes, then exploratory material. S5's cheapest-route prices come from the newest
+`results/list-prices-*.json` snapshot of OpenRouter's endpoint listings.
 
 ## Open-weight model on Modal
 

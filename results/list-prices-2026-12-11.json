@@ -1,0 +1,142 @@
+{
+  "read": "2026-12-11",
+  "source": "https://openrouter.ai/api/v1/models/<id>/endpoints",
+  "units": "USD per million tokens",
+  "note": "List prices of every endpoint with tool support, for secondary outcome S5 (context only; the arms ran on the pinned endpoint).",
+  "models": {
+    "anthropic/claude-haiku-5.5": [
+      {
+        "provider": "Google",
+        "tag": "google-vertex/global",
+        "quantization": "unknown",
+        "input": 0.1,
+        "output": 0.5
+      },
+      {
+        "provider": "Claude Platform on AWS",
+        "tag": "claude-on-aws",
+        "quantization": "unknown",
+        "input": 0.1,
+        "output": 0.5
+      },
+      {
+        "provider": "Azure",
+        "tag": "azure/global",
+        "quantization": "unknown",
+        "input": 0.1,
+        "output": 0.5
+      },
+      {
+        "provider": "Anthropic",
+        "tag": "anthropic",
+        "quantization": "unknown",
+        "input": 0.1,
+        "output": 0.5
+      },
+      {
+        "provider": "Amazon Bedrock",
+        "tag": "amazon-bedrock",
+        "quantization": "unknown",
+        "input": 0.1,
+        "output": 0.5
+      }
+    ],
+    "qwen/qwen3.7-flash": [
+      {
+        "provider": "Alibaba",
+        "tag": "alibaba",
+        "quantization": "unknown",
+        "input": 0.03,
+        "output": 0.13
+      }
+    ],
+    "openai/gpt-6-luna": [
+      {
+        "provider": "OpenAI",
+        "tag": "openai/flex",
+        "quantization": "unknown",
+        "input": 0.05,
+        "output": 0.25
+      },
+      {
+        "provider": "Google",
+        "tag": "google-vertex/global",
+        "quantization": "unknown",
+        "input": 0.1,
+        "output": 0.5
+      },
+      {
+        "provider": "Amazon Bedrock",
+        "tag": "amazon-bedrock/global",
+        "quantization": "unknown",
+        "input": 0.1,
+        "output": 0.5
+      },
+      {
+        "provider": "OpenAI",
+        "tag": "openai",
+        "quantization": "unknown",
+        "input": 0.1,
+        "output": 0.5
+      },
+      {
+        "provider": "Azure",
+        "tag": "azure",
+        "quantization": "unknown",
+        "input": 0.1,
+        "output": 0.5
+      },
+      {
+        "provider": "OpenAI",
+        "tag": "openai/fast",
+        "quantization": "unknown",
+        "input": 0.2,
+        "output": 1.0
+      }
+    ],
+    "nvidia/nemotron-3.5-lightning": [
+      {
+        "provider": "Darkbloom",
+        "tag": "darkbloom/int4",
+        "quantization": "int4",
+        "input": 0.02,
+        "output": 0.096
+      },
+      {
+        "provider": "Fireworks",
+        "tag": "fireworks/spot",
+        "quantization": "unknown",
+        "input": 0.025,
+        "output": 0.1
+      },
+      {
+        "provider": "ModelRun",
+        "tag": "modelrun/fp4",
+        "quantization": "fp4",
+        "input": 0.05,
+        "output": 0.16
+      },
+      {
+        "provider": "Fireworks",
+        "tag": "fireworks",
+        "quantization": "unknown",
+        "input": 0.05,
+        "output": 0.2
+      },
+      {
+        "provider": "DeepInfra",
+        "tag": "deepinfra/fp4",
+        "quantization": "fp4",
+        "input": 0.06,
+        "output": 0.16
+      },
+      {
+        "provider": "CoreWeave",
+        "tag": "coreweave/bf16",
+        "quantization": "bf16",
+        "input": 0.07,
+        "output": 0.2
+      }
+    ]
+  }
+}

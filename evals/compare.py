@@ -415,7 +415,7 @@ def write_confirmatory(results: Path = RESULTS, out: Path = OUT) -> Path | None:
     sections, records = [], []
     for fam, metric, note in SENSITIVITY:
         sens = sensitivity_h1(results, metric, fam)
-        sections.append(f"## {fam}\n\n" + sensitivity_markdown(sens, f"Secondary analysis {fam}: {note}"))
+        sections.append(f"#### {fam}\n\n" + sensitivity_markdown(sens, f"Secondary analysis {fam}: {note}"))
         records += [{"family": r.family, "model": r.model, "test": r.test,
                      "comparison": r.comparison.to_dict() if r.comparison else None} for r in sens]
     if any(rec["comparison"] for rec in records):
