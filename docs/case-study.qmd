@@ -90,6 +90,52 @@ are also measured.
   complete.
 - **Spend.** The whole experiment billed $2.47 against a $7 cap.
 
+## Testing before the experiment
+
+Nothing was spent on held-out data until the harness had been checked end to end on the dev split. Each stage was
+tagged so its runs could never be mistaken for, or reused as, experimental data.
+
+| Stage | What ran | Billed |
+|---|---|---:|
+| Smoke test | 1 dev case through each of the 8 registered models | $0.052, with the C5 checks |
+| Diagnostics | 13 arms × 8 dev cases, one per slice: 7 models at baseline plus the 6 ablation arms | $0.066 |
+| `ANSWER` checks (rule C5) | 11 dev cases per model, old instruction against the revised one, then the revision plus a reminder | in the $0.052 |
+| Dev pilot | 10 arms × 98 dev cases × 1 run | $0.587 |
+| Case review | all 200 cases, by hand | $0 |
+
+What each stage found, and what was done about it:
+
+- **Smoke test.**
+  - DeepSeek V4.1 Flash refused every request (404), because the account's privacy setting excludes its only
+    allowed endpoint. It was dropped (D3).
+  - Nemotron's pinned endpoint had been withdrawn. It was re-pinned under rule C3.
+- **Diagnostics** (`results/diagnostics-2026-12-11.md`).
+  - Every arm ran, the served provider equalled the pinned one on every turn, and billed cost was recorded
+    exactly.
+  - Some `ANSWER` lines were malformed, for example with unquoted keys.
+  - One dev case was flawed: ambiguity-009 has only one matching claim.
+  - Haiku's input was never cached.
+- **`ANSWER` checks.**
+  - Adding a concrete example line fixed the format errors (Gemma 6/11 → 11/11, Mistral 10/11 → 11/11). It was
+    adopted as C5's one allowed revision.
+  - Neither that change nor a reminder in the user turn stopped Qwen and Nemotron leaving the line off a
+    clarifying question (Qwen 8/11 before and after).
+  - Strict grading was kept, and S8 was added to show how much the ambiguity slice moves H1 (D3).
+  - The user also asked for a more conservative design. Mistral, Gemma and GLM were removed by price, not by
+    score, and the caps were cut from $20 to $7 (D3).
+- **Dev pilot** (`results/pilot-calibration.md`).
+  - No harness or grader bugs in 980 episodes, and no integrity failures in 2,243 turns.
+  - 40 of the 41 baseline failures were about the `ANSWER` line.
+  - Three ablation tests fall under the ceiling rule.
+  - The tuning round was skipped and S9 added (D4).
+- **Case review.**
+  - No expected answer was wrong.
+  - In five ambiguity cases every customer the request could mean gives the same answer. Those cases now accept
+    the direct answer too (D5). They were found from the database, not from model output.
+
+Every decision these stages forced was made before any test data was run, and is logged in the deviations at the
+end.
+
 ## Results
 
 ### In brief
@@ -127,7 +173,7 @@ the summary give the full results in that order.
   - Most failed episodes of these two models involve the `ANSWER` line *(exploratory)*. It is missing, or the
     right value sits under another key: 40 of Qwen's 45 failures and 51 of Nemotron's 62. The tool work itself
     is mostly right: first tool right 93.5% and 99.2%, arguments exact 99.5% and 99.0%. Whether the gap would
-    close with a different answer format was not tested.
+    close with a different answer format was not tested in the study; see "After the study" for the fixes since.
 - **The three tool-design choices** *(confirmatory, six tests)*:
   - **Refuted, three tests.** An improvement of +5 points or more is ruled out:
     - Haiku on toolbox size: Δ +0.4;
@@ -181,6 +227,60 @@ Everything in this subsection is exploratory: it comes from reading grades and t
 - **Decoy tools may cost Qwen some refusals.** With 25 tools, Qwen's refusal recall was 78% (21 of 27), against
   96–100% in its other arms. This is one arm, not a test. On task success over all cases, S3 found no detectable
   change: Δ −0.3 points, CI [−4.9, +4.2]. Effects under about 6–9 points could not be detected.
+
+## After the study: fixing the weak points
+
+The registered results above stand as they are. They were produced at the `prereg-v1` tag (commit `db92421`) and
+are regenerated from the run folders by `make report`. What follows was done after them, for future runs. It is
+not part of the confirmatory analysis, and none of it has been measured on a live model yet.
+
+The diagnostics, the pilot and the test runs exposed four weak points. Each fix is the smallest change that
+removes the cause, and each has a test that reproduces the recorded failure without a model call
+(`tests/test_post_study_fixes.py`).
+
+| Weak point | Evidence | Root cause | Fix |
+|---|---|---|---|
+| No `ANSWER` line after a right reply | 155 test episodes (Qwen 129, Nemotron 24, Luna 2). Every one was otherwise clean: right database state, no forbidden or needless call. | The model ends on a clarifying question and treats it as finished. Two wording changes failed to fix it, so the cause is not the wording. The harness gave no second chance. | **Answer repair** (`--answer-repair`, on by default for new runs). If the final reply has no parseable line, the harness asks once for the line alone. Tool calls in that reply are not run, so it cannot change what was done. |
+| Right value under another key | 61 test episodes (Nemotron 29): `payable_amount` for `amount`, `expiry_date` for `date`, `dwelling_deductible` for `deductible`, `claim_count` for `count` | The prompt listed the keys without saying what they mean, and two of them overlap: `amount` meant a claim's paid-to-date, while `payable_amount` is a different key. | **Defined keys.** The prompt defines every answer key and names the tool field it comes from (`amount`: a claim's `paid_to_date`; `date`: a policy's `expiry_date`). |
+| A blocked status change worked around | Nemotron on test confirmation-015, all 3 runs, and on a dev case. Every step was confirmed by the person, but the claim reached a state the request could not. | The refusal listed the moves allowed next, and nothing said not to make them unasked. | **Refusal wording.** The error now ends: "Tell the person it can't be done directly; don't make intermediate changes they didn't ask for." |
+| Haiku is the dearest arm | 0% of Haiku's input cached through OpenRouter, against 72–95% for the others | OpenRouter caches an Anthropic prompt only up to an explicit breakpoint, and none was sent. | **Cache breakpoint** (`--prompt-cache`) on the system prompt for Anthropic models. Cache writes are now recorded too. |
+
+**What the fixes could recover, at most** *(exploratory)*. This is a ceiling from the recorded test episodes,
+assuming every repaired line and every renamed key comes out right. It is not a measurement.
+
+| Model | Task success (v1) | Ceiling with both answer fixes |
+|---|---:|---:|
+| Claude Haiku 5.5 | 99.0% | 100.0% |
+| GPT-6 Luna | 97.1% | 98.0% |
+| Qwen3.7-Flash | 85.3% | 98.4% |
+| Nemotron 3.5 Lightning | 79.7% | 97.1% |
+
+If the fixes worked as intended, most of the gap that made Qwen and Nemotron "inferior" would close. That supports
+reading H1 as a test of following the answer protocol as much as of the claims work.
+
+For cost, about 92% of Haiku's input tokens are the system prompt and tool list, repeated each turn. If they were
+read from cache at a tenth of the price, Haiku's cost per task would fall from about $0.00102 to about $0.0003.
+That is an estimate from token counts. Luna, at $0.00012, would still be cheaper.
+
+**How the fixes stay separate from v1.**
+
+- The grade records `answer_repaired`, and `task_success_first_reply` scores the same episode as if there had
+  been no repair. That keeps a number comparable with v1.
+- Both settings are stored in each run's `config.json` and are part of the key that decides whether a run can be
+  reused. A v1 run, which has neither, reads as both off.
+- `evals.run` refuses to resume a run under a changed system prompt.
+- `evals.experiments` writes new runs to `results/experiments-<split>-v2.json`. `compare` and `report` still read
+  the v1 index.
+- `--no-answer-repair --no-prompt-cache` turns both settings off. The v1 prompt and tool wording are at the tag.
+
+**Not fixed.**
+
+- First-tool-right still scores reading a claim before changing it as a miss (see Limitations). Changing that
+  metric would change what H3 measured.
+- Server-side enforcement of the claim workflow across a whole request is a production change; see below.
+- The test split has now been seen. A confirmatory claim about the fixed harness needs freshly generated held-out
+  cases and a new pre-registration. A small dev-split check is the next step, about $0.07 for the diagnostic
+  mini-pilot.
 
 ## What I'd do for production
 

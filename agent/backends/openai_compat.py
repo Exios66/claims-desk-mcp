@@ -140,10 +140,12 @@ class OpenAICompatBackend:
         u = resp.usage
         prompt = (u.prompt_tokens or 0) if u else 0
         cached = (_extra(_extra(u, "prompt_tokens_details"), "cached_tokens") or 0) if u else 0
+        written = (_extra(_extra(u, "prompt_tokens_details"), "cache_write_tokens") or 0) if u else 0
         reasoning = (_extra(_extra(u, "completion_tokens_details"), "reasoning_tokens") or 0) if u else 0
-        # OpenAI-style prompt_tokens include cached tokens; Usage keeps them apart, as the Anthropic backend does.
-        usage = Usage(input_tokens=prompt - cached, output_tokens=(u.completion_tokens or 0) if u else 0,
-                      cache_read_tokens=cached)
+        # OpenAI-style prompt_tokens include cached and cache-written tokens; Usage keeps them apart, as the
+        # Anthropic backend does.
+        usage = Usage(input_tokens=prompt - cached - written, output_tokens=(u.completion_tokens or 0) if u else 0,
+                      cache_read_tokens=cached, cache_write_tokens=written)
         detail: dict[str, Any] = {"served_model": getattr(resp, "model", None), "provider": _extra(resp, "provider"),
                                   "reasoning_tokens": reasoning, "response_id": getattr(resp, "id", None)}
         billed = _extra(u, "cost")
@@ -158,6 +160,9 @@ class OpenAICompatBackend:
                                                                                          choice.finish_reason or "")
         return Step(text=msg.content or "", tool_calls=calls, stop_reason=stop, usage=usage, detail=detail)
 
+    def add_user_message(self, text: str) -> None:
+        self.messages.append({"role": "user", "content": text})
+
     def add_tool_results(self, results: list[tuple[str, str, bool]]) -> None:
         for tid, content, is_error in results:
             self.messages.append({"role": "tool", "tool_call_id": tid,
@@ -167,7 +172,8 @@ class OpenAICompatBackend:
 class OpenRouterBackend(OpenAICompatBackend):
     """A roster model on OpenRouter, pinned to its registered endpoint."""
 
-    def __init__(self, model: str, *, effort: str | None, max_tokens: int, client: Any = None):
+    def __init__(self, model: str, *, effort: str | None, max_tokens: int, client: Any = None,
+                 prompt_cache: bool = False):
         from evals.registry import roster
 
         r = roster()
@@ -176,6 +182,7 @@ class OpenRouterBackend(OpenAICompatBackend):
             raise ValueError(f"{model} is not in evals/models.yaml")
         self.entry = entry
         self.effort = effort
+        self.prompt_cache = prompt_cache
         if client is None:
             from openai import AsyncOpenAI
 
@@ -183,6 +190,14 @@ class OpenRouterBackend(OpenAICompatBackend):
                                  max_retries=0, timeout=300)
         super().__init__(model, base_url=r.base_url, max_tokens=max_tokens, temperature=entry.temperature,
                          client=client)
+
+    def start(self, system: str, user: str, tools: list[ToolSpec]) -> None:
+        super().start(system, user, tools)
+        if self.prompt_cache and self.model.startswith("anthropic/"):
+            # OpenRouter caches an Anthropic prompt only up to an explicit breakpoint. One on the system prompt
+            # caches the tool list and the system prompt, the part every turn repeats. Other providers on the
+            # roster cache automatically and get the plain string.
+            self.messages[0]["content"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
 
     def request_extras(self) -> dict[str, Any]:
         body: dict[str, Any] = {

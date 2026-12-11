@@ -44,7 +44,7 @@ PREREG_TAG = "prereg-v1"
 PROMPT_SHA256 = hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()
 # Settings a resumed run takes from config.json, so every attempt of a run uses the same request.
 RUN_SETTINGS = ("backend", "model", "base_url", "split", "runs", "effort", "strict", "descriptions", "result_format",
-                "decoys", "max_turns", "max_tokens")
+                "decoys", "max_turns", "max_tokens", "answer_repair", "prompt_cache")
 
 
 def _git(*cmd: str) -> str:
@@ -103,7 +103,8 @@ def make_backend(args: argparse.Namespace, case: dict):
     if args.backend == "openrouter":
         from agent.backends.openai_compat import OpenRouterBackend
 
-        return OpenRouterBackend(args.model, effort=args.effort or None, max_tokens=args.max_tokens)
+        return OpenRouterBackend(args.model, effort=args.effort or None, max_tokens=args.max_tokens,
+                                 prompt_cache=bool(getattr(args, "prompt_cache", False)))
     from agent.backends.openai_compat import OpenAICompatBackend
 
     return OpenAICompatBackend(args.model, base_url=args.base_url, max_tokens=args.max_tokens)
@@ -192,7 +193,8 @@ async def execute(out: Path, config: dict, args: argparse.Namespace) -> Path:
 
     budget = Budget(session_cap(config["backend"], args.max_cost))
     opts = HarnessOptions(max_turns=config["max_turns"], descriptions=config["descriptions"],
-                          result_format=config["result_format"], decoys=config["decoys"], budget=budget)
+                          result_format=config["result_format"], decoys=config["decoys"], budget=budget,
+                          answer_repair=bool(config.get("answer_repair")))
     sem = asyncio.Semaphore(args.concurrency)
     lock = asyncio.Lock()
     finished, t0 = 0, time.perf_counter()
@@ -259,7 +261,8 @@ def _commit_label() -> tuple[str, str]:
 async def main_async(args: argparse.Namespace) -> Path:
     """A new run."""
     for k, v in (("retries", prereg("runs.episode_retries")), ("retry_delay", prereg("runs.retry_delay_s")),
-                 ("deviation", None), ("max_tokens", prereg("runs.max_tokens"))):
+                 ("deviation", None), ("max_tokens", prereg("runs.max_tokens")), ("answer_repair", False),
+                 ("prompt_cache", False)):
         if not hasattr(args, k):
             setattr(args, k, v)
     deviations = guard_test_split(args)
@@ -277,6 +280,8 @@ async def main_async(args: argparse.Namespace) -> Path:
         "strict": args.strict, "descriptions": args.descriptions, "decoys": args.decoys,
         "limited": bool(args.cases or args.slice or args.limit), "result_format": args.result_format,
         "max_turns": args.max_turns, "max_tokens": args.max_tokens,
+        # Added after the registered study (case study, "After the study"); absent from v1 configs, read as off.
+        "answer_repair": bool(args.answer_repair), "prompt_cache": bool(args.prompt_cache),
         "base_url": args.base_url if args.backend == "openai" else None,
         "endpoint": _endpoint(args), "concurrency": args.concurrency,
         "cases_file": str(cases_file), "cases_sha256": hashlib.sha256(cases_file.read_bytes()).hexdigest(),
@@ -301,6 +306,9 @@ async def resume_async(run_dir: Path, *, max_cost: float | None, concurrency: in
     if config.get("final"):
         raise SystemExit(f"refusing to resume {run_dir}: it is final ({config['status']}, "
                          f"{resume_passes_used(config)} resume passes of {prereg('runs.resume_passes')})")
+    if config.get("prompt_sha256") and config["prompt_sha256"] != PROMPT_SHA256:
+        raise SystemExit(f"refusing to resume {run_dir}: the system prompt changed since the run started "
+                         "(resume it from the commit it started at)")
     args = argparse.Namespace(**{k: config.get(k) for k in RUN_SETTINGS})
     args.max_tokens = args.max_tokens or prereg("runs.max_tokens")
     args.max_cost, args.concurrency, args.deviation = max_cost, concurrency, deviation
@@ -331,6 +339,10 @@ def main() -> None:
     ap.add_argument("--decoys", action="store_true", help="add 17 decoy tools (25 in all)")
     ap.add_argument("--max-turns", type=int, default=prereg("runs.max_turns"))
     ap.add_argument("--max-tokens", type=int, default=prereg("runs.max_tokens"))
+    ap.add_argument("--answer-repair", action=argparse.BooleanOptionalAction, default=True,
+                    help="ask once for a missing ANSWER line (off reproduces the registered v1 runs)")
+    ap.add_argument("--prompt-cache", action=argparse.BooleanOptionalAction, default=True,
+                    help="cache breakpoint on the system prompt for Anthropic models on OpenRouter (off: v1)")
     ap.add_argument("--max-cost", type=float, default=None, help="spending cap for this session, checked per call")
     ap.add_argument("--retries", type=int, default=prereg("runs.episode_retries"))
     ap.add_argument("--retry-delay", type=float, default=prereg("runs.retry_delay_s"))

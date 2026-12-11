@@ -81,7 +81,8 @@ def register(mcp: MCPServer, deps: Deps) -> None:
             if new_status not in STATUS_TRANSITIONS[current]:
                 allowed = ", ".join(STATUS_TRANSITIONS[current])
                 raise ToolError(f"Cannot move claim {claim_id} from {current} to {new_status}. "
-                                f"From {current} it can move to: {allowed}.")
+                                f"From {current} it can move to: {allowed}. Tell the person it can't be done "
+                                "directly; don't make intermediate changes they didn't ask for.")
             caps = ctx.client_capabilities
             if caps is None or caps.elicitation is None:
                 raise ToolError("This change needs a person to confirm it, and this client cannot show a "

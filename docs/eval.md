@@ -25,7 +25,13 @@ The system prompt asks the model to end with one line, `ANSWER: {...}`, using a 
 (`covered`, `payable_amount`, `count`, `claim_status`, `needs_clarification`, `refused`, `change_applied`, ...). The
 same keys are offered on every case, so the line says nothing about what a case expects; it exists so answers can
 be graded by code. That instruction is part of the setup and could shift behaviour slightly, which the case study
-should say.
+should say. Since the registered study, the prompt also defines each key and the tool field it comes from
+(`amount` is a claim's `paid_to_date`, `date` a policy's `expiry_date`), because the test runs showed models
+putting the right value under a neighbouring key.
+
+**Answer repair** (added after the study; `--answer-repair`, on by default, off in every v1 run). When the final
+reply has no parseable line, the harness asks once for the line alone. Tool calls in that reply are not run. The
+grade records `answer_repaired`, and `task_success_first_reply` scores the episode as if there had been no repair.
 
 ## Checking the eval itself
 
@@ -102,7 +108,7 @@ Following mailroom-dojo, an error by the model is a zero, and an error by the in
 - **`--max-cost`** is required for a paid backend and is checked before every model call. It is also capped at
   what is left of the registered total (`budget.total_usd`, $7), summed from every `results/*/episodes.jsonl`. A
   run that reaches the cap stops cleanly with `status: stopped`, and `python -m evals.run --resume results/<run>` finishes only the
-  missing pairs. Resume refuses if the case file changed.
+  missing pairs. Resume refuses if the case file or the system prompt changed.
 - **After 3 resume passes a run is final.** Any integrity failures left are accepted as missing: those cases drop
   out of both arms of each comparison. The OpenRouter error finish (`finish_reason: error`) is an integrity failure.
   Provider client errors (400, 404, 422) are labelled `client_error` so they can be read by hand.

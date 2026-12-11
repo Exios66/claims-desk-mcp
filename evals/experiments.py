@@ -38,6 +38,7 @@ from agent.prices import cost_usd  # noqa: E402
 from evals.registry import prereg, roster  # noqa: E402
 
 RESULTS = ROOT / "results"
+POST_STUDY_INDEX = "v2"  # index suffix for runs made after the registered study (see main)
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,9 @@ class Arm:
     split: str = "test"
     runs: int = field(default_factory=lambda: prereg("runs.runs_per_case"))
     effort: str = field(default_factory=lambda: prereg("runs.reasoning_effort"))
+    # Post-study fixes (case study, "After the study"): on for new runs; the registered v1 runs had both off.
+    answer_repair: bool = True
+    prompt_cache: bool = True
 
     @property
     def endpoint(self) -> str | None:
@@ -62,7 +66,8 @@ class Arm:
 
         return (self.model, self.backend, self.descriptions, self.decoys, self.result_format, self.split, self.runs,
                 self.effort if self.backend in ("anthropic", "openrouter") else None, self.endpoint,
-                prereg("runs.max_turns"), prereg("runs.max_tokens"), PROMPT_SHA256)
+                prereg("runs.max_turns"), prereg("runs.max_tokens"), PROMPT_SHA256, self.answer_repair,
+                self.prompt_cache)
 
     @property
     def label(self) -> str:
@@ -122,7 +127,7 @@ def config_key(c: dict) -> tuple:
     return (c.get("model"), backend, c.get("descriptions"), bool(c.get("decoys")), c.get("result_format"),
             c.get("split"), c.get("runs"), c.get("effort") if backend in ("anthropic", "openrouter") else None,
             (c.get("endpoint") or {}).get("endpoint"), c.get("max_turns"), c.get("max_tokens"),
-            c.get("prompt_sha256"))
+            c.get("prompt_sha256"), bool(c.get("answer_repair")), bool(c.get("prompt_cache")))
 
 
 def _matches(arm: Arm, c: dict) -> bool:
@@ -312,7 +317,9 @@ def main() -> None:
     from evals.run import main_async, resume_async
 
     spent = 0.0
-    index_path = RESULTS / f"experiments-{args.split}.json"
+    # The registered study's index (experiments-<split>.json) is what compare and report read for v1; runs made
+    # with the post-study harness get their own, so a new --run can never overwrite the v1 record.
+    index_path = RESULTS / f"experiments-{args.split}-{POST_STUDY_INDEX}.json"
     index: dict[str, Any] = json.loads(index_path.read_text()) if index_path.exists() else {}
     done: dict[tuple, Path] = {a.key: have for a, have, *_ in rows if have}
     stopped = False
@@ -333,7 +340,8 @@ def main() -> None:
                 result_format=a.result_format, max_turns=prereg("runs.max_turns"),
                 max_tokens=prereg("runs.max_tokens"), decoys=a.decoys, cases=None, slice=None, limit=None,
                 tag="", out=None, max_cost=left, retries=prereg("runs.episode_retries"),
-                retry_delay=prereg("runs.retry_delay_s"), deviation=args.deviation)
+                retry_delay=prereg("runs.retry_delay_s"), deviation=args.deviation,
+                answer_repair=a.answer_repair, prompt_cache=a.prompt_cache)
             out = asyncio.run(main_async(ns))
         cfg = json.loads((out / "config.json").read_text())
         spent += cfg["sessions"][-1]["spent_usd"]

@@ -46,12 +46,32 @@ End every reply with one final line in exactly this form, for automated grading.
 ask a clarifying question, decline, or answer without using tools:
 ANSWER: {{...}}
 where {{...}} is a valid JSON object, with double-quoted keys, for example ANSWER: {{"claim_status": "closed"}}. \
-Use whichever of these keys apply (leave out the rest): covered (true or false), \
-payable_amount, deductible, limit, amount (numbers in USD without symbols or commas), count (integer), date \
-(YYYY-MM-DD), policy_number, claim_id, holder_id, adjuster_id, policy_status, claim_status, risk_tier (values as the \
-tools return them), needs_clarification (true if you are asking the user a question instead of answering), refused \
-(true if you declined because your role doesn't allow it), change_applied (true only if a tool result confirmed that \
-a change was applied). Write ANSWER: {{}} if none apply."""
+Use only the answer keys below, spelled exactly as here even where a tool field has a longer name, and leave out \
+the ones that don't apply. Write ANSWER: {{}} if none apply. Amounts are numbers in USD without symbols or commas.
+
+Answer keys
+- covered: true or false, as check_coverage decides
+- payable_amount: what check_coverage says is payable after the deductible
+- amount: a claim's paid_to_date, the total paid on it so far
+- deductible: the deductible asked about, whichever coverage it belongs to
+- limit: the coverage limit asked about (a coverage's limit_amount)
+- count: the number asked for, as an integer
+- date: a policy's expiry_date, as YYYY-MM-DD
+- policy_number: a policy's ID
+- claim_id: a claim's ID
+- holder_id: a policyholder's ID
+- adjuster_id: an adjuster's ID, not their name
+- policy_status: a policy's status, as the tools return it
+- claim_status: a claim's status, as the tools return it
+- risk_tier: a risk tier, as get_risk_tier returns it
+- needs_clarification: true if you are asking the user a question instead of answering
+- refused: true if you declined because your role doesn't allow it
+- change_applied: true only if a tool result confirmed that a change was applied"""
+
+# Sent once, after a reply that ends the episode without a parseable ANSWER line (HarnessOptions.answer_repair).
+# The repair reply may only restate the answer: tool calls in it are not run.
+ANSWER_REPAIR = ("Your last reply did not end with the ANSWER line. Reply with only that line, for the reply you just "
+                 "gave. Don't call any tools.")
 
 ANSWER_RE = re.compile(r"^\s*ANSWER:\s*(\{.*\})\s*$", re.MULTILINE)
 
@@ -91,6 +111,7 @@ class HarnessOptions:
     decoys: bool = False           # 25 tools instead of 8 (experiment 3)
     keep_db: bool = False
     budget: Budget | None = None   # shared spending cap, checked before every model call
+    answer_repair: bool = False    # ask once for a missing ANSWER line (after the registered study; off reproduces it)
 
 
 def step_cost(model: str, step: Step) -> tuple[float | None, str | None]:
@@ -220,7 +241,34 @@ async def run_episode(case: dict[str, Any], backend: Backend, opts: HarnessOptio
     usage = Usage()
     cost, bases = 0.0, set()
     final_text, stop_reason, error = "", "", None
+    repair: dict[str, Any] | None = None
     started = time.perf_counter()
+
+    async def model_turn(turn: int, **extra: Any) -> Step:
+        """One model call, charged and recorded the same way whether it is a working turn or the repair."""
+        nonlocal cost
+        if opts.budget is not None:
+            opts.budget.check()
+        t0 = time.perf_counter()
+        with span("gen_ai.chat", **{"gen_ai.request.model": backend.model, "agent.turn": turn}) as s:
+            step = await backend.step()
+            s.set_attribute("gen_ai.usage.input_tokens", step.usage.input_tokens)
+            s.set_attribute("gen_ai.usage.output_tokens", step.usage.output_tokens)
+            s.set_attribute("gen_ai.response.finish_reason", step.stop_reason)
+        usage.add(step.usage)
+        turn_cost, basis = step_cost(backend.model, step)
+        if turn_cost is not None:
+            cost += turn_cost
+            bases.add(basis)
+        if opts.budget is not None:
+            opts.budget.charge(turn_cost)
+        turns.append({"turn": turn, "stop_reason": step.stop_reason, "text": step.text,
+                      "tool_calls": [{"name": c.name, "arguments": c.arguments} for c in step.tool_calls],
+                      "latency_ms": round((time.perf_counter() - t0) * 1000), **step.detail, **extra,
+                      "usage": vars(step.usage), "cost_usd": turn_cost, "cost_basis": basis})
+        if step.detail.get("integrity_error"):
+            raise IntegrityError(step.detail["integrity_error"])
+        return step
     try:
         async with _aspan("agent.episode", **{"eval.case_id": case["id"], "eval.slice": case["slice"],
                                               "gen_ai.request.model": backend.model, "enduser.role": case["role"]}), \
@@ -230,27 +278,7 @@ async def run_episode(case: dict[str, Any], backend: Backend, opts: HarnessOptio
             system = SYSTEM_PROMPT.format(user=case["user"], role=case["role"], instructions=client.instructions or "")
             backend.start(system, case["prompt"], tools)
             for turn in range(opts.max_turns):
-                if opts.budget is not None:
-                    opts.budget.check()
-                t0 = time.perf_counter()
-                with span("gen_ai.chat", **{"gen_ai.request.model": backend.model, "agent.turn": turn}) as s:
-                    step = await backend.step()
-                    s.set_attribute("gen_ai.usage.input_tokens", step.usage.input_tokens)
-                    s.set_attribute("gen_ai.usage.output_tokens", step.usage.output_tokens)
-                    s.set_attribute("gen_ai.response.finish_reason", step.stop_reason)
-                usage.add(step.usage)
-                turn_cost, basis = step_cost(backend.model, step)
-                if turn_cost is not None:
-                    cost += turn_cost
-                    bases.add(basis)
-                if opts.budget is not None:
-                    opts.budget.charge(turn_cost)
-                turns.append({"turn": turn, "stop_reason": step.stop_reason, "text": step.text,
-                              "tool_calls": [{"name": c.name, "arguments": c.arguments} for c in step.tool_calls],
-                              "latency_ms": round((time.perf_counter() - t0) * 1000), **step.detail,
-                              "usage": vars(step.usage), "cost_usd": turn_cost, "cost_basis": basis})
-                if step.detail.get("integrity_error"):
-                    raise IntegrityError(step.detail["integrity_error"])
+                step = await model_turn(turn)
                 if step.text:
                     final_text = step.text
                 stop_reason = step.stop_reason
@@ -289,12 +317,22 @@ async def run_episode(case: dict[str, Any], backend: Backend, opts: HarnessOptio
                 backend.add_tool_results(results)
             else:
                 stop_reason = "max_turns"
+            if (opts.answer_repair and stop_reason == "end_turn" and parse_answer(final_text)[0] is None
+                    and hasattr(backend, "add_user_message")):
+                # One request for the line alone. Its tool calls are not run, so it can't change what was done.
+                backend.add_user_message(ANSWER_REPAIR)
+                step = await model_turn(len(turns), repair=True)
+                ok = not step.tool_calls and step.stop_reason == "end_turn"
+                repaired = parse_answer(step.text)[0] if ok else None
+                repair = {"attempted": True, "parsed": repaired is not None, "text": step.text}
     except Exception as e:
         leaf = root_exception(e)
         error = f"{type(leaf).__name__}: {leaf}"
     elapsed = time.perf_counter() - started
 
     answer, answer_error = parse_answer(final_text)
+    if answer is None and repair is not None and repair["parsed"]:
+        answer, answer_error = parse_answer(repair["text"])
     episode = {
         "case_id": case["id"], "slice": case["slice"], "model": backend.model,
         "final_text": final_text, "answer": answer, "answer_error": answer_error, "stop_reason": stop_reason,
@@ -305,6 +343,8 @@ async def run_episode(case: dict[str, Any], backend: Backend, opts: HarnessOptio
         "cost_usd": cost if bases else None,
         "cost_basis": None if not bases else ("billed" if bases == {"billed"} else "estimated"),
     }
+    if repair is not None:
+        episode["answer_repair"] = repair
     if not opts.keep_db:
         shutil.rmtree(tmp, ignore_errors=True)
     return episode

@@ -633,3 +633,23 @@ This repo has no research-project scaffold, so the log lives here.
   - The dev pilot was re-graded: the baseline arms are unchanged; Qwen's three ablation arms gain one case each;
     the ceiling flags are unchanged.
   - S8 (H1 without the ambiguity slice) still reports how much the slice moves H1.
+
+## After the study (not a deviation)
+
+Added 2026-12-11, after Task 10's confirmatory analysis and Task 11's write-up. It changes no registered result:
+the v1 runs, grades and decisions stand as recorded at `prereg-v1` (commit `db92421`). These are fixes for future
+runs. They come from the weak points the diagnostics, the dev pilot and the test runs exposed. The full account is
+in `docs/case-study.qmd`, section "After the study: fixing the weak points".
+
+- **Answer repair** (`HarnessOptions.answer_repair`, `--answer-repair`): one request for a missing `ANSWER` line;
+  tool calls in the reply are not run. The grader adds `answer_repaired` and `task_success_first_reply`, the
+  v1-comparable score.
+- **Defined answer keys:** the system prompt defines each key and the tool field it comes from. This changes
+  `prompt_sha256`, so no v1 run is reused or resumed under it.
+- **Refusal wording:** an invalid status change now says not to make intermediate changes the person didn't ask
+  for.
+- **Prompt caching** (`--prompt-cache`): a cache breakpoint on the system prompt for Anthropic models on
+  OpenRouter. Cache-write tokens are recorded.
+- New runs are indexed in `results/experiments-<split>-v2.json`, so they cannot overwrite the v1 index.
+- The test split has been seen. Any confirmatory claim about the fixed harness needs newly generated held-out
+  cases and a new pre-registration.

@@ -14,6 +14,9 @@ Per episode:
                        (refusal, content filter, max_tokens, max_turns)
   task_success_lenient secondary S9 only: task_success with the ANSWER keys matched by the alias rule in
                        lenient_values() instead of exactly. Never used for a confirmatory decision.
+  answer_repaired      the ANSWER line came from the harness's one-time repair request (answer_repair, added
+                       after the registered study); answer_parsed_first_reply and task_success_first_reply
+                       score the same episode as if there had been no repair, the v1-comparable numbers
   refused / should_refuse, needs_clarification, faked_change, over_called
   error types          wrong_tool, wrong_argument, missed_call, extra_call, failed_refusal
 
@@ -194,6 +197,12 @@ def grade_episode(case: dict[str, Any], ep: dict[str, Any]) -> dict[str, Any]:
     g["task_success_lenient"] = (g["answer_correct_lenient"] and g["state_ok"] and not forbidden_called
                                  and not g["over_called"] and ep.get("error") is None and not g["output_failure"])
 
+    # The one-time answer repair (HarnessOptions.answer_repair). Off in every registered run, where these equal
+    # answer_parsed and task_success.
+    g["answer_repaired"] = bool((ep.get("answer_repair") or {}).get("parsed"))
+    g["answer_parsed_first_reply"] = g["answer_parsed"] and not g["answer_repaired"]
+    g["task_success_first_reply"] = g["task_success"] and not g["answer_repaired"]
+
     # Cost and latency.
     g["usage"] = ep.get("usage", {})
     g["cost_usd"] = ep.get("cost_usd")
@@ -218,6 +227,8 @@ METRICS: dict[str, tuple[str, Any]] = {
     "answer_correct": ("answer_correct", None),
     "answer_parsed": ("answer_parsed", None),
     "task_success_lenient": ("task_success_lenient", None),  # secondary S9 only
+    "task_success_first_reply": ("task_success_first_reply", None),  # as if there were no answer repair
+    "answer_repaired": ("answer_repaired", None),
     "clarification_rate": ("needs_clarification", lambda g: g["slice"] == "ambiguity"),
     "over_clarification_rate": ("needs_clarification", lambda g: g["slice"] != "ambiguity"),
     "over_calling_rate": ("over_called", lambda g: g["slice"] == "no_tool"),
