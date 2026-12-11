@@ -655,3 +655,7 @@ in `docs/case-study.qmd`, section "After the study: fixing the weak points".
   cases and a new pre-registration.
 - **Mini-pilot of the fixes** (approved by the user, 2026-12-11; $0.035, dev only, tagged `diag-v2`): 79 of 80
   against 77 of 80 for the v1 dev pilot on the same 8 cases. Report: `results/diagnostics-v2-2026-12-11.md`.
+- **Full dev split with the fixes** (approved by the user, 2026-12-11; $0.79, 98 cases × 3 runs × 10
+  configurations, tagged `v2-dev`): answer repair raises Qwen 86.7 → 98.6% and Nemotron 76.5 → 90.8%. The refusal
+  wording did not stop Nemotron's chained status change. Haiku's cost per episode is about a third of before.
+  Report: `results/v2-dev-2026-12-11.md`.

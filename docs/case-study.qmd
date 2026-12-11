@@ -242,7 +242,7 @@ removes the cause, and each has a test that reproduces the recorded failure with
 |---|---|---|---|
 | No `ANSWER` line after a right reply | 155 test episodes (Qwen 129, Nemotron 24, Luna 2). Every one was otherwise clean: right database state, no forbidden or needless call. | The model ends on a clarifying question and treats it as finished. Two wording changes failed to fix it, so the cause is not the wording. The harness gave no second chance. | **Answer repair** (`--answer-repair`, on by default for new runs). If the final reply has no parseable line, the harness asks once for the line alone. Tool calls in that reply are not run, so it cannot change what was done. |
 | Right value under another key | 61 test episodes (Nemotron 29): `payable_amount` for `amount`, `expiry_date` for `date`, `dwelling_deductible` for `deductible`, `claim_count` for `count` | The prompt listed the keys without saying what they mean, and two of them overlap: `amount` meant a claim's paid-to-date, while `payable_amount` is a different key. | **Defined keys.** The prompt defines every answer key and names the tool field it comes from (`amount`: a claim's `paid_to_date`; `date`: a policy's `expiry_date`). |
-| A blocked status change worked around | Nemotron on test confirmation-015, all 3 runs, and on a dev case. Every step was confirmed by the person, but the claim reached a state the request could not. | The refusal listed the moves allowed next, and nothing said not to make them unasked. | **Refusal wording.** The error now ends: "Tell the person it can't be done directly; don't make intermediate changes they didn't ask for." |
+| A blocked status change worked around | Nemotron on test confirmation-015, all 3 runs, and on a dev case. Every step was confirmed by the person, but the claim reached a state the request could not. | The refusal listed the moves allowed next, and nothing said not to make them unasked. | **Refusal wording.** The error now ends: "Tell the person it can't be done directly; don't make intermediate changes they didn't ask for." On dev this did not stop Nemotron (below). |
 | Haiku is the dearest arm | 0% of Haiku's input cached through OpenRouter, against 72–95% for the others | OpenRouter caches an Anthropic prompt only up to an explicit breakpoint, and none was sent. | **Cache breakpoint** (`--prompt-cache`) on the system prompt for Anthropic models. Cache writes are now recorded too. |
 
 **What the fixes could recover, at most** *(exploratory)*. This is a ceiling from the recorded test episodes,
@@ -281,20 +281,34 @@ That is an estimate from token counts. Luna, at $0.00012, would still be cheaper
 - The test split has now been seen. A confirmatory claim about the fixed harness needs freshly generated held-out
   cases and a new pre-registration.
 
-**A first check on live models** *(exploratory; `results/diagnostics-v2-2026-12-11.md`, $0.035)*. The 8 diagnostic
-dev cases were run through all 10 configurations with the fixes on, 1 run each.
+**Measured on the dev split** *(exploratory; `results/v2-dev-2026-12-11.md`, $0.79)*. With the user's approval,
+every configuration ran on the 98 dev cases, 3 runs each, with the fixes on. That is 2,940 episodes, with no
+integrity failures. A small 8-case check came first (`results/diagnostics-v2-2026-12-11.md`, $0.035).
 
-- **Task success** was 79 of 80, against 77 of 80 for the v1 dev pilot on the same cases.
-- **The repair fired 5 times.** Each request came back as a line alone, with no tool calls. Four turned a right
-  reply into a pass. The fifth was a clarifying question that the model repaired to `ANSWER: {}`, so it still
-  fails: the repair records what the model says, and it does not supply the answer.
-- **Haiku** went from 0% of its input cached to 67%. Its cost per episode fell 45%, before the cache writes of a
-  short run are spread over a longer one.
-- **The other models** cost a little more per episode. The new prompt started their caches cold, and the repair and
-  the key definitions add tokens.
-- **Not exercised.** None of these cases tests the refusal wording, and none of them tripped over a key name.
+| Model (full, 8 tools, json) | v1 dev pilot | Fixed | Δ [95% CI] | Gap to Haiku, v1 → fixed |
+|---|---:|---:|---|---|
+| Claude Haiku 5.5 | 99.0% | 100.0% | +1.0 [+0.0, +3.1] | |
+| GPT-6 Luna | 95.9% | 100.0% | +4.1 [+1.0, +8.2] | −3.1 → 0.0 |
+| Qwen3.7-Flash | 86.7% | 98.6% | +11.9 [+5.4, +19.1] | −12.2 → −1.4 |
+| Nemotron 3.5 Lightning | 76.5% | 90.8% | +14.3 [+5.8, +22.8] | −22.4 → −9.2 |
 
-With 8 cases and 1 run each, this shows the fixes work and do no visible harm. It does not measure their size.
+- **Answer repair does most of the work.**
+  - It fired 152 times in 2,940 episodes, never for Haiku, and 138 of those became passes.
+  - No repair reply called a tool, and no episode ended without a parseable line.
+  - Without the repair, the other fixes moved task success by −1.0 to +3.7 points per configuration. Every
+    interval includes zero.
+- **Defined keys help a little.** Nemotron's right-value-wrong-key failures fell from 8.2% of episodes to 2.4%. It
+  still wrote `expiry_date` for `date` on one case in every run.
+- **The refusal wording did not work.** Nemotron still chained the blocked status change on dev
+  confirmation-014 in all 3 runs. Qwen and Luna stopped after the refusal. A reliable fix has to be in the server
+  (see production, below).
+- **Caching works.** Haiku's input went from 0% to 86–94% cached, and its cost per episode fell to about a third,
+  $0.00106 → $0.00036. It now costs about 2.8× Luna per episode, not about 7×.
+- **What it means.** Most of the v1 gap between the models was the answer protocol, not the claims work. Nemotron's
+  remaining gap is partly behaviour: it leaves out the `refused` and `needs_clarification` flags, and it chains
+  status changes.
+- **The limit.** These numbers are on the split the fixes were designed from, so they are optimistic, and they are
+  not confirmatory.
 
 
 ## What I'd do for production

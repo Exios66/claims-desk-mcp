@@ -136,5 +136,19 @@
   "deviations": [],
   "started_at": "20261211T164739Z",
   "tag": "v2-dev",
-  "_session_start": "20261211T164739Z"
+  "status": "complete",
+  "remaining_pairs": 0,
+  "finished_at": "20261211T165143Z",
+  "sessions": [
+    {
+      "started_at": "20261211T164739Z",
+      "status": "complete",
+      "pairs_attempted": 294,
+      "spent_usd": 0.040722,
+      "wall_s": 244.4,
+      "git_commit": "509e344-dirty"
+    }
+  ],
+  "final": true,
+  "wall_s": 244.4
 }
