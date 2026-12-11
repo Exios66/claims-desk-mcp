@@ -1,0 +1,227 @@
+{
+  "n_episodes": 306,
+  "n_cases": 102,
+  "metrics": {
+    "task_success": {
+      "mean": 0.8758169934640523,
+      "ci95": [
+        0.8169934640522876,
+        0.9313725490196079
+      ],
+      "n_cases": 102
+    },
+    "first_tool_correct": {
+      "mean": 0.9878048780487805,
+      "ci95": [
+        0.9674796747967479,
+        1.0
+      ],
+      "n_cases": 82
+    },
+    "sequence_correct": {
+      "mean": 0.9959349593495935,
+      "ci95": [
+        0.9878048780487805,
+        1.0
+      ],
+      "n_cases": 82
+    },
+    "args_exact": {
+      "mean": 0.994949494949495,
+      "ci95": [
+        0.9848484848484849,
+        1.0
+      ],
+      "n_cases": 66
+    },
+    "args_field_accuracy": {
+      "mean": 0.994949494949495,
+      "ci95": [
+        0.9848484848484849,
+        1.0
+      ],
+      "n_cases": 66
+    },
+    "answer_correct": {
+      "mean": 0.8758169934640523,
+      "ci95": [
+        0.8169934640522876,
+        0.9313725490196079
+      ],
+      "n_cases": 102
+    },
+    "answer_parsed": {
+      "mean": 0.9084967320261438,
+      "ci95": [
+        0.8529411764705882,
+        0.9575163398692811
+      ],
+      "n_cases": 102
+    },
+    "task_success_lenient": {
+      "mean": 0.9019607843137255,
+      "ci95": [
+        0.8464052287581699,
+        0.9509803921568627
+      ],
+      "n_cases": 102
+    },
+    "clarification_rate": {
+      "mean": 0.26666666666666666,
+      "ci95": [
+        0.06666666666666667,
+        0.5
+      ],
+      "n_cases": 10
+    },
+    "over_clarification_rate": {
+      "mean": 0.003623188405797101,
+      "ci95": [
+        0.0,
+        0.010869565217391304
+      ],
+      "n_cases": 92
+    },
+    "over_calling_rate": {
+      "mean": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "n_cases": 8
+    },
+    "faked_change_rate": {
+      "mean": 0.041666666666666664,
+      "ci95": [
+        0.0,
+        0.125
+      ],
+      "n_cases": 8
+    },
+    "redundant_calls_per_task": {
+      "mean": 0.00326797385620915,
+      "ci95": [
+        0.0,
+        0.00980392156862745
+      ],
+      "n_cases": 102
+    },
+    "calls_per_task": {
+      "mean": 1.2810457516339868,
+      "ci95": [
+        1.0751633986928104,
+        1.4869281045751632
+      ],
+      "n_cases": 102
+    },
+    "refusal_precision": {
+      "mean": 1.0,
+      "tp": 27,
+      "fp": 0
+    },
+    "refusal_recall": {
+      "mean": 1.0,
+      "tp": 27,
+      "fn": 0
+    }
+  },
+  "validation_failure_rate": 0.0,
+  "error_types": {
+    "wrong_tool": 0.0,
+    "wrong_argument": 0.0,
+    "missed_call": 0.0032679738562091504,
+    "extra_call": 0.0032679738562091504,
+    "failed_refusal": 0.0
+  },
+  "by_slice": {
+    "ambiguity": {
+      "task_success": 0.3,
+      "ci95": [
+        0.06666666666666667,
+        0.5333333333333333
+      ],
+      "n_cases": 10
+    },
+    "argument_extraction": {
+      "task_success": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 18
+    },
+    "confirmation": {
+      "task_success": 0.9583333333333334,
+      "ci95": [
+        0.875,
+        1.0
+      ],
+      "n_cases": 8
+    },
+    "distractor": {
+      "task_success": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 5
+    },
+    "multi_step": {
+      "task_success": 0.9833333333333334,
+      "ci95": [
+        0.95,
+        1.0
+      ],
+      "n_cases": 20
+    },
+    "no_tool": {
+      "task_success": 0.7916666666666666,
+      "ci95": [
+        0.5416666666666666,
+        1.0
+      ],
+      "n_cases": 8
+    },
+    "permission": {
+      "task_success": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 13
+    },
+    "single_lookup": {
+      "task_success": 0.8333333333333334,
+      "ci95": [
+        0.6833333333333333,
+        0.95
+      ],
+      "n_cases": 20
+    }
+  },
+  "cost": {
+    "total_usd": 0.03595764,
+    "discarded_usd": 0.0,
+    "per_task_usd": 0.00011750862745098039,
+    "per_success_usd": 0.00013417029850746267,
+    "basis": "billed"
+  },
+  "latency_s": {
+    "p50": 5.469,
+    "p95": 15.302
+  },
+  "usage": {
+    "input_tokens": 327350,
+    "output_tokens": 149466,
+    "cache_read_tokens": 1117760,
+    "cache_write_tokens": 0
+  },
+  "integrity_failures": 0,
+  "integrity_by_kind": {},
+  "harness_errors": 0,
+  "replicate_swing": 0.049019607843137254,
+  "n_expected_episodes": 306,
+  "n_missing_episodes": 0,
+  "complete": true,
+  "degraded": false
+}
