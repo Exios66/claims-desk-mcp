@@ -4,11 +4,11 @@ commit `53960c1`, started 20261211T051726Z
 
 | Metric | Value (95% CI) |
 |---|---|
-| task_success | 84.7% (77.6–91.8) |
+| task_success | 85.7% (78.6–91.8) |
 | first_tool_correct | 92.2% (85.7–97.4) |
 | sequence_correct | 100.0% (100.0–100.0) |
 | args_exact | 95.5% (89.6–100.0) |
-| answer_correct | 84.7% (77.6–91.8) |
+| answer_correct | 85.7% (78.6–91.8) |
 | clarification_rate | 10.0% (0.0–30.0) |
 | over_calling_rate | 0.0% (0.0–0.0) |
 | faked_change_rate | 0.0% (0.0–0.0) |
@@ -21,7 +21,7 @@ commit `53960c1`, started 20261211T051726Z
 
 | Slice | Task success (95% CI) | Cases |
 |---|---|---|
-| ambiguity | 10.0% (0.0–30.0) | 10 |
+| ambiguity | 20.0% (0.0–50.0) | 10 |
 | argument_extraction | 94.1% (82.4–100.0) | 17 |
 | confirmation | 85.7% (57.1–100.0) | 7 |
 | distractor | 100.0% (100.0–100.0) | 5 |

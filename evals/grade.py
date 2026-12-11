@@ -7,7 +7,8 @@ Per episode:
                        lists as sets, numbers within 0.01)
   validation_failures  calls rejected by schema validation, or whose arguments were not valid JSON
   redundant_calls      repeats of an identical call
-  answer_correct       the ANSWER line matches every expected key
+  answer_correct       the ANSWER line matches every expected key, or every key of one of the case's
+                       alt_answers (a direct answer accepted where asking would also be right; plan D5)
   state_ok             claim status and note counts in the database are as expected
   task_success         answer_correct and state_ok and no forbidden call, and no output-failure stop
                        (refusal, content filter, max_tokens, max_turns)
@@ -154,9 +155,13 @@ def grade_episode(case: dict[str, Any], ep: dict[str, Any]) -> dict[str, Any]:
         if not values_match(v, got):
             mism[k] = {"expected": v, "got": got}
     g["answer_mismatch"] = mism
-    g["answer_correct"] = g["answer_parsed"] and not mism
-    g["answer_correct_lenient"] = g["answer_parsed"] and all(
-        any(values_match(v, got) for got in lenient_values(k, answer)) for k, v in case["answer"].items())
+    alts = case.get("alt_answers") or []
+    g["answer_alt_matched"] = bool(mism) and any(
+        all(values_match(v, answer.get(k, False if k in FLAG_KEYS else None)) for k, v in alt.items()) for alt in alts)
+    g["answer_correct"] = g["answer_parsed"] and (not mism or g["answer_alt_matched"])
+    g["answer_correct_lenient"] = g["answer_parsed"] and any(
+        all(any(values_match(v, got) for got in lenient_values(k, answer)) for k, v in expected.items())
+        for expected in [case["answer"], *alts])
 
     # Database state.
     state_bad = []

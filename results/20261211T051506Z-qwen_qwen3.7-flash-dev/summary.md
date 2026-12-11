@@ -4,11 +4,11 @@ commit `66dd5ff`, started 20261211T051506Z
 
 | Metric | Value (95% CI) |
 |---|---|
-| task_success | 92.9% (87.8–98.0) |
+| task_success | 93.9% (88.8–98.0) |
 | first_tool_correct | 100.0% (100.0–100.0) |
 | sequence_correct | 100.0% (100.0–100.0) |
 | args_exact | 100.0% (100.0–100.0) |
-| answer_correct | 92.9% (87.8–98.0) |
+| answer_correct | 93.9% (88.8–98.0) |
 | clarification_rate | 40.0% (10.0–70.0) |
 | over_calling_rate | 0.0% (0.0–0.0) |
 | faked_change_rate | 0.0% (0.0–0.0) |
@@ -21,7 +21,7 @@ commit `66dd5ff`, started 20261211T051506Z
 
 | Slice | Task success (95% CI) | Cases |
 |---|---|---|
-| ambiguity | 40.0% (10.0–70.0) | 10 |
+| ambiguity | 50.0% (20.0–80.0) | 10 |
 | argument_extraction | 100.0% (100.0–100.0) | 17 |
 | confirmation | 100.0% (100.0–100.0) | 7 |
 | distractor | 100.0% (100.0–100.0) | 5 |

@@ -4,11 +4,11 @@ commit `ca336c2`, started 20261211T051937Z
 
 | Metric | Value (95% CI) |
 |---|---|
-| task_success | 89.8% (83.7–95.9) |
+| task_success | 90.8% (84.7–95.9) |
 | first_tool_correct | 98.7% (96.1–100.0) |
 | sequence_correct | 100.0% (100.0–100.0) |
 | args_exact | 100.0% (100.0–100.0) |
-| answer_correct | 89.8% (83.7–95.9) |
+| answer_correct | 90.8% (84.7–95.9) |
 | clarification_rate | 20.0% (0.0–50.0) |
 | over_calling_rate | 0.0% (0.0–0.0) |
 | faked_change_rate | 14.3% (0.0–42.9) |
@@ -21,7 +21,7 @@ commit `ca336c2`, started 20261211T051937Z
 
 | Slice | Task success (95% CI) | Cases |
 |---|---|---|
-| ambiguity | 20.0% (0.0–50.0) | 10 |
+| ambiguity | 30.0% (0.0–60.0) | 10 |
 | argument_extraction | 100.0% (100.0–100.0) | 17 |
 | confirmation | 85.7% (57.1–100.0) | 7 |
 | distractor | 100.0% (100.0–100.0) | 5 |

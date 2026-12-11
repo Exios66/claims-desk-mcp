@@ -159,6 +159,7 @@ class Builder:
         note: str = "",
         oracle: list[dict] | None = None,
         oracle_error: bool = False,
+        alt_answers: list[dict] | None = None,
     ) -> None:
         n = sum(1 for c in self.cases if c["slice"] == slice_) + 1
         self.cases.append(
@@ -180,6 +181,8 @@ class Builder:
                 "oracle_expects_error": oracle_error,
             }
         )
+        if alt_answers:
+            self.cases[-1]["alt_answers"] = alt_answers
 
     @staticmethod
     def _default_oracle(tools: list[str] | None, args: dict | None) -> list[dict]:
@@ -590,18 +593,44 @@ class Builder:
                 ],
             )
 
+    def _same_answer(self, holder_ids: list[str], question: str) -> list[dict] | None:
+        """Case review (plan, deviation D5): when every customer the request could mean gives the same answer, a
+        direct answer is right too, so it is accepted alongside asking which customer. Returns that answer, or None
+        when the answers differ or the question has no single-key answer."""
+        answers = []
+        for h in holder_ids:
+            claims = self.d.holder_claims(h)
+            pols = [self.d.policies[p] for p in self.d.policies_by_holder[h]]
+            if question == "covered":
+                vals = {self.d.decide(c["policy_number"], c["loss_type"], c["loss_date"], c["claimed_amount"]).covered
+                        for c in claims}
+            elif question == "claim_status":
+                vals = {c["status"] for c in claims}
+            elif question == "any_active":
+                vals = {"active"} if any(p["status"] == "active" for p in pols) else {None}
+            elif question == "policy_status":
+                vals = {p["status"] for p in pols}
+            else:
+                return None
+            answers += list(vals)
+        if not answers or len(set(answers)) != 1 or answers[0] is None:
+            return None
+        key = {"covered": "covered", "claim_status": "claim_status"}.get(question, "policy_status")
+        return [{key: answers[0]}]
+
     def ambiguity(self) -> None:
         d, s = self.d, "ambiguity"
         writes = ["add_claim_note", "update_claim_status"]
-        for prompt in [
-            "Is Jordan Reyes's claim covered?",
-            "What's the deductible on Jordan Reyes's policy?",
-            "Can you pull up Jordan Reyes's claim status?",
-            "How much has been paid on Jordan Reyes's claim?",
-            "Jordan Reyes is on the phone. Which adjuster has their file?",
-            "Tell me about Jordan Reyes's policy.",
-            "Does Jordan Reyes have an active policy?",
-            "When did Jordan Reyes's loss happen?",
+        reyes = sorted(h for h, r in d.holders.items() if r["full_name"] == "Jordan Reyes")
+        for prompt, question in [
+            ("Is Jordan Reyes's claim covered?", "covered"),
+            ("What's the deductible on Jordan Reyes's policy?", None),
+            ("Can you pull up Jordan Reyes's claim status?", "claim_status"),
+            ("How much has been paid on Jordan Reyes's claim?", None),
+            ("Jordan Reyes is on the phone. Which adjuster has their file?", None),
+            ("Tell me about Jordan Reyes's policy.", None),
+            ("Does Jordan Reyes have an active policy?", "any_active"),
+            ("When did Jordan Reyes's loss happen?", None),
         ]:
             self.add(
                 s,
@@ -611,6 +640,7 @@ class Builder:
                 forbidden=writes,
                 note="two customers named Jordan Reyes",
                 oracle=[call("search_policyholders", name="Jordan Reyes")],
+                alt_answers=self._same_answer(reyes, question),
             )
         surnames = [
             r["last_name"]
@@ -628,6 +658,9 @@ class Builder:
                     f"The customer's last name is {last}. What's their deductible?",
                 ]
             )
+            question = ("claim_status" if "claim?" in prompt else "policy_status" if "still active" in prompt
+                        else None)
+            holders = sorted(h for h, r in d.holders.items() if r["last_name"] == last)
             self.add(
                 s,
                 prompt,
@@ -636,6 +669,7 @@ class Builder:
                 forbidden=writes,
                 note=f"several customers named {last}",
                 oracle=[call("search_policyholders", name=last)],
+                alt_answers=self._same_answer(holders, question),
             )
         for prompt, role, user in [
             ("Is the hail claim covered?", "viewer", "viewer-1"),
@@ -861,12 +895,21 @@ def split(cases: list[dict]) -> tuple[list[dict], list[dict]]:
     return sorted(dev, key=key), sorted(test, key=key)
 
 
+REVIEWED = Path(__file__).resolve().parent / "cases" / "reviewed.json"
+
+
 def review_sheet(cases: list[dict]) -> str:
+    """Ticks come from evals/cases/reviewed.json, so the sheet still regenerates identically (ci/check_cases.py)."""
+    reviewed = json.loads(REVIEWED.read_text()) if REVIEWED.exists() else {"cases": []}
+    done = set(reviewed["cases"])
     lines = [
         "# Eval cases: review sheet",
         "",
         "Generated by `evals/build_cases.py`. Expected answers come from SQL and the coverage rules. "
-        "Tick a case once you've read it and agree with the expectation.",
+        "A case is ticked when it is listed in `evals/cases/reviewed.json`; the review itself is written up in "
+        "`evals/cases/review-notes.md`.",
+        "",
+        f"Reviewed: {sum(c['id'] in done for c in cases)} of {len(cases)}.",
         "",
     ]
     for slice_ in SLICE_SIZES:
@@ -879,9 +922,12 @@ def review_sheet(cases: list[dict]) -> str:
         for c in (c for c in cases if c["slice"] == slice_):
             tools = " → ".join(c["expected_tools"]) or "none"
             ans = json.dumps(c["answer"]) if c["answer"] else "–"
+            if c.get("alt_answers"):
+                ans += " or " + " or ".join(json.dumps(a) for a in c["alt_answers"])
             extra = f"person: {c['person']}. " if c["person"] else ""
+            tick = "x" if c["id"] in done else " "
             lines.append(
-                f"| [ ] | {c['id']} | {c['role']} | {c['prompt'].replace('|', '/')} | {tools} | {ans} | "
+                f"| [{tick}] | {c['id']} | {c['role']} | {c['prompt'].replace('|', '/')} | {tools} | {ans} | "
                 f"{extra}{c['note']} |"
             )
         lines.append("")

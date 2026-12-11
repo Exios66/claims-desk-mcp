@@ -231,7 +231,7 @@ roster and pinning (except C1 drops and C3 swaps), and the one-line descriptions
 - `evals/cases/test.jsonl`: 102 held-out cases. On disk; sha256 recorded at the freeze. Run once, in Task 9.
 - `evals/cases/dev.jsonl`: 98 cases, for the smoke test, pilot and description tuning (Tasks 4–6).
 - `data/claims.db`: synthetic system of record. On disk.
-- `evals/cases/review.md`: hand review of all 200 cases. 0 of 200 reviewed so far.
+- `evals/cases/review.md`: hand review of all 200 cases. 200 of 200 reviewed (`review-notes.md`).
 - OpenRouter: the credential is saved to this environment (Task 4); the key's own limit is $11, about $7.10 left.
 - `evals/models.yaml` and `evals/prereg.yaml`: written in Task 1, frozen in Task 8.
 
@@ -343,12 +343,15 @@ tag (Task 8).
 ### Task 3: Hand-review the 200 cases (you or a second person; no spend)
 **Files:** `evals/cases/review.md`
 
-- [ ] single_lookup (40) and distractor (10)
-- [ ] argument_extraction (35)
-- [ ] multi_step (40)
-- [ ] ambiguity (20) and no_tool (15)
-- [ ] permission (25) and confirmation (15)
-- [ ] Fixes go in `evals/build_cases.py`, never into the JSONL by hand; `make cases-check` green
+- [x] single_lookup (40) and distractor (10)
+- [x] argument_extraction (35)
+- [x] multi_step (40)
+- [x] ambiguity (20) and no_tool (15)
+- [x] permission (25) and confirmation (15)
+- [x] Fixes go in `evals/build_cases.py`, never into the JSONL by hand; `make cases-check` green
+- 2026-12-11: reviewed by Claude at the user's request (`evals/cases/review-notes.md`): every case read, checked
+  against live tool output and re-derived independently in SQL. No wrong expected answer found. Five ambiguity
+  cases (2 dev, 3 test) could also be answered directly and now accept that answer too (D5).
 
 ### Task 4: Credential and smoke test (< $0.05)
 **Files:** `results/*-dev-smoke/`
@@ -393,9 +396,11 @@ tag (Task 8).
 ### Task 7: Apply calibration (no spend unless a fix needs a pilot re-run)
 **Files:** as each triggered rule names; this file
 
-- [ ] Apply only what C1–C8 call for, plus bug fixes from Task 5; re-grade or re-run the affected pilot arms
-- [ ] Record each change under "Calibration applied"
-- [ ] `make ci` green
+- [x] Apply only what C1–C8 call for, plus bug fixes from Task 5; re-grade or re-run the affected pilot arms
+- [x] Record each change under "Calibration applied"
+- [x] `make ci` green
+- 2026-12-11: nothing beyond the entries under "Calibration applied" and D5; the pilot was re-graded after D5.
+  `make ci` passes (Python 3.12 and 3.13; the oauth job skips, as it does without its credentials).
 
 ### Task 8: Freeze
 **Files:** this file's frontmatter, `evals/prereg.yaml`, `evals/models.yaml`; git tag `prereg-v1`
@@ -436,7 +441,7 @@ tag (Task 8).
 The project is complete when:
 
 - [ ] `make ci` passes at `prereg-v1`
-- [ ] `evals/cases/review.md` shows 200 of 200 reviewed
+- [x] `evals/cases/review.md` shows 200 of 200 reviewed
 - [ ] `results/pilot-calibration.md` covers C1–C9, and every triggered rule is listed under "Calibration applied"
 - [ ] Every test arm has `summary.json` with `complete: true`, at most 2% integrity failures, the frozen commit and
       case sha, and served provider = pinned on every turn
@@ -587,3 +592,15 @@ This repo has no research-project scaffold, so the log lives here.
     The ten pilot runs were re-graded to add the field; their strict grades are unchanged.
   - On dev, lenient vs strict task success: Haiku 100.0 vs 99.0%, Luna 99.0 vs 95.9%, Qwen 86.7 vs 86.7%,
     Nemotron 84.7 vs 76.5%.
+- **D5 (2026-12-11, case review, Task 3; before the freeze and any test data).** The review
+  (`evals/cases/review-notes.md`) found no wrong expected answer. It found five ambiguity cases where every
+  customer the request could mean gives the same answer, so answering directly is as right as asking: dev
+  ambiguity-009 and -014, test ambiguity-001, -007 and -010.
+  - Rule, in the generator (`Builder._same_answer`): such a case lists the direct answer in `alt_answers`, and
+    `evals/grade.py` accepts either the expected answer or an alternative, in strict and lenient grading. No other
+    case changed; the cases still regenerate identically.
+  - The two cases flagged first (dev ambiguity-009 and -014) came from the diagnostics. The rule was then applied
+    to every case, and the test cases it touches were found by the database, not by any model output.
+  - The dev pilot was re-graded: the baseline arms are unchanged; Qwen's three ablation arms gain one case each;
+    the ceiling flags are unchanged.
+  - S8 (H1 without the ambiguity slice) still reports how much the slice moves H1.

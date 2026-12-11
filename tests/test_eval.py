@@ -466,3 +466,13 @@ def test_lenient_key_matching_s9(expected, got, strict, lenient):
 def test_lenient_matching_still_needs_an_answer_line():
     g = grade_episode(_answer_case({"needs_clarification": True}, "ambiguity"), _answer_ep(None))
     assert not g["task_success"] and not g["task_success_lenient"]
+
+
+def test_alt_answers_accept_a_direct_answer_alongside_asking():
+    case = {**_answer_case({"needs_clarification": True}, "ambiguity"), "alt_answers": [{"covered": True}]}
+    for got, ok in [({"needs_clarification": True}, True), ({"covered": True}, True), ({"covered": False}, False),
+                    ({}, False), ({"covered_claim": True}, False)]:
+        g = grade_episode(case, _answer_ep(got))
+        assert g["task_success"] is ok, got
+    lenient = grade_episode(case, _answer_ep({"covered_claim": True}))
+    assert lenient["task_success_lenient"] and not lenient["task_success"]

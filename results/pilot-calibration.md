@@ -16,13 +16,15 @@ folders are listed in `results/experiments-dev.json`. Dev data only: none of thi
 | GPT-6 Luna · full, 8, json | 95.9% | 96.1% | 96.1% | 99.0% | 0 | 0 | 0 | $0.015 |
 | Nemotron 3.5 Lightning · full, 8, json | 76.5% | 76.6% | 98.7% | 87.8% | 0 | 0 | 0 | $0.042 |
 | Haiku 5.5 · terse, 8, json | 99.0% | 98.7% | 90.9% | 100.0% | 0 | 0 | 0 | $0.081 |
-| Qwen3.7-Flash · terse, 8, json | 92.9% | 92.2% | 100.0% | 94.9% | 0 | 0 | 0 | $0.013 |
+| Qwen3.7-Flash · terse, 8, json | 93.9% | 93.5% | 100.0% | 94.9% | 0 | 0 | 0 | $0.013 |
 | Haiku 5.5 · full, 25, json | 98.0% | 98.7% | 92.2% | 100.0% | 0 | 0 | 0 | $0.185 |
-| Qwen3.7-Flash · full, 25, json | 84.7% | 85.7% | 92.2% | 86.7% | 0 | 0 | 0 | $0.019 |
+| Qwen3.7-Flash · full, 25, json | 85.7% | 87.0% | 92.2% | 86.7% | 0 | 0 | 0 | $0.019 |
 | Haiku 5.5 · full, 8, text | 100.0% | 100.0% | 92.2% | 100.0% | 0 | 0 | 0 | $0.101 |
-| Qwen3.7-Flash · full, 8, text | 89.8% | 88.3% | 98.7% | 91.8% | 0 | 0 | 0 | $0.014 |
+| Qwen3.7-Flash · full, 8, text | 90.8% | 89.6% | 98.7% | 91.8% | 0 | 0 | 0 | $0.014 |
 
-One run per case, so these have no replicate noise floor yet. Each arm's full report is in its run folder
+One run per case, so these have no replicate noise floor yet. Re-graded after the case review (plan D5): the three
+Qwen ablation rows gain one case each (it answered dev ambiguity-009 directly, which is now accepted); nothing else
+changed. Each arm's full report is in its run folder
 (`summary.md`).
 
 ## Calibration rules
