@@ -1,4 +1,5 @@
-# Pre-registered model roster (input/ideas/model-comparison-plan.md, sign-off Q3 and Q4).
+# Pre-registered model roster (input/ideas/model-comparison-plan.md, sign-off Q3 and Q4; cut to four models by
+# deviation D3 on 2026-12-11).
 #
 # Every model is reached through OpenRouter and pinned to one endpoint. Pinning rule: the model's own provider
 # when OpenRouter offers one with tool support, else the highest-precision provider (bf16 before fp8; never fp4
@@ -45,39 +46,6 @@ models:
     temperature: null          # endpoint rejects temperature
     price: {input: 0.10, output: 0.50, cache_read: 0.01}
     reason: first-party standard tier (not flex or fast)
-  - id: z-ai/glm-5.3-flash
-    canonical_slug: z-ai/glm-5.3-flash-20260826   # OpenRouter /api/v1/models, read 2026-12-07
-    label: GLM-5.3-Flash
-    role: candidate
-    ablation: false
-    endpoint: z-ai/fp8
-    provider_name: Z.AI
-    quantization: fp8
-    temperature: 0
-    price: {input: 0.15, output: 0.50, cache_read: 0.03}
-    reason: first-party endpoint (fp8)
-  - id: deepseek/deepseek-v4.1-flash-1017
-    canonical_slug: deepseek/deepseek-v4.1-flash-20261017   # OpenRouter /api/v1/models, read 2026-12-07
-    label: DeepSeek V4.1 Flash
-    role: candidate
-    ablation: false
-    endpoint: deepseek
-    provider_name: DeepSeek
-    quantization: unknown
-    temperature: 0
-    price: {input: 0.30, output: 1.20, cache_read: 0.006}
-    reason: first-party endpoint; dated ID, not the -latest alias
-  - id: google/gemma-4-26b-a4b-it
-    canonical_slug: google/gemma-4-26b-a4b-it-20260403   # OpenRouter /api/v1/models, read 2026-12-07
-    label: Gemma 4 26B
-    role: candidate
-    ablation: false
-    endpoint: google-vertex/global
-    provider_name: Google
-    quantization: unknown
-    temperature: 0
-    price: {input: 0.15, output: 0.60, cache_read: null}
-    reason: first-party endpoint
   - id: nvidia/nemotron-3.5-lightning
     canonical_slug: nvidia/nemotron-3.5-lightning-20260807   # OpenRouter /api/v1/models, read 2026-12-07
     label: Nemotron 3.5 Lightning
@@ -91,24 +59,26 @@ models:
     reason: >-
       no first-party endpoint; highest-precision (bf16) provider. C3 swap 2026-12-11: deepinfra/bf16 was withdrawn
       (DeepInfra now serves this model only at fp4), so the next bf16 provider under the pinning rule
+# Removed before the freeze by the user's decision of 2026-12-11 (plan, deviation D3), to cut spend. Kept here so
+# the record shows what was dropped and why; nothing in the code reads this list. Their dev-diag runs stay in results/.
+removed:
+  - id: deepseek/deepseek-v4.1-flash-1017
+    reason: >-
+      the account's privacy setting excludes the first-party endpoint (404 in the smoke test); the only working
+      endpoint is not first-party, so the pinning rule cannot be met. User decision: drop.
   - id: mistralai/mistral-small-2603
-    canonical_slug: mistralai/mistral-small-2603   # OpenRouter /api/v1/models, read 2026-12-07
-    label: Mistral Small
-    role: candidate
-    ablation: false
-    endpoint: mistral/zdr
-    provider_name: Mistral
-    quantization: unknown
-    temperature: 0
-    price: {input: 0.15, output: 0.60, cache_read: 0.015}
-    reason: first-party endpoint (the only one with tool support)
+    reason: list price above the reference (0.15/0.60); first in the registered C1 order after DeepSeek
+  - id: google/gemma-4-26b-a4b-it
+    reason: list price above the reference (0.15/0.60); next in the registered C1 order
+  - id: z-ai/glm-5.3-flash
+    reason: >-
+      list price above the reference (0.15/0.50); last in the registered C1 order; measured test cost 0.88x the
+      reference, the most expensive candidate
 
 # Calibration rule C1 drops H1 candidates in this order if the projected test spend exceeds budget.test_usd.
 c1_drop_order:
-  - deepseek/deepseek-v4.1-flash-1017
-  - mistralai/mistral-small-2603
-  - google/gemma-4-26b-a4b-it
-  - z-ai/glm-5.3-flash
+  - nvidia/nemotron-3.5-lightning
+  - openai/gpt-6-luna
 # Candidates removed by calibration rule C1 (Task 7), in c1_drop_order; filled only by that rule and logged in the
 # plan's "Calibration applied". The H1 family is every roster model not listed here.
 c1_dropped: []

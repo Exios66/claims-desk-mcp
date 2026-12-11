@@ -16,6 +16,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from agent.backends.oracle import OracleBackend
 from evals import run as runner
+from evals.registry import prereg
 
 pytestmark = pytest.mark.anyio
 CASES = [json.loads(line) for line in (REPO_ROOT / "evals" / "cases" / "dev.jsonl").read_text().splitlines()]
@@ -126,7 +127,6 @@ class Broken(OracleBackend):
 
 
 async def test_run_is_final_after_the_registered_resume_passes(tmp_path, monkeypatch):
-    from evals.registry import prereg
 
     monkeypatch.setattr(runner, "make_backend", lambda a, case: Broken(case))
     out = await runner.main_async(args(tmp_path, retries=0))
@@ -155,9 +155,10 @@ async def test_torn_last_line_does_not_swallow_the_next_attempt(tmp_path, monkey
 def test_paid_runs_need_a_cap_within_the_registered_total(monkeypatch):
     with pytest.raises(SystemExit, match="max-cost"):
         runner.session_cap("openrouter", None)
-    monkeypatch.setattr(runner, "recorded_spend", lambda *a, **k: 19.5)
+    total = prereg("budget.total_usd")
+    monkeypatch.setattr(runner, "recorded_spend", lambda *a, **k: total - 0.5)
     assert runner.session_cap("openrouter", 4.0) == pytest.approx(0.5)
-    monkeypatch.setattr(runner, "recorded_spend", lambda *a, **k: 20.0)
+    monkeypatch.setattr(runner, "recorded_spend", lambda *a, **k: total)
     with pytest.raises(SystemExit, match="spent"):
         runner.session_cap("openrouter", 4.0)
     assert runner.session_cap("oracle", None) is None

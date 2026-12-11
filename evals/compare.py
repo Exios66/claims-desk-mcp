@@ -15,6 +15,7 @@ both (mailroom-dojo "integrity excluded from both"). Every number comes from eva
 
   python -m evals.compare results/A results/B --metric task_success
   python -m evals.compare --confirmatory          # results/experiments-test.json -> docs/figures/confirmatory.md
+                                                  # (and sensitivity-h1.md, secondary S8)
 """
 
 from __future__ import annotations
@@ -59,6 +60,8 @@ METRICS: dict[str, Metric] = {m.name: m for m in [
            "first tool right, tool-using cases"),
     Metric("task_success_multi_step", "task_success", lambda g: g.get("slice") == "multi_step",
            "task success, multi_step slice"),
+    Metric("task_success_non_ambiguity", "task_success", lambda g: g.get("slice") != "ambiguity",
+           "task success, all cases but the ambiguity slice"),
 ]}
 
 
@@ -328,6 +331,40 @@ def confirmatory(results: Path = RESULTS) -> list[Row]:
     return rows
 
 
+def sensitivity_h1(results: Path = RESULTS) -> list[Row]:
+    """Secondary S8 (pre-registered by deviation D3): H1 again without the ambiguity slice, whose dev cases had a
+    generator flaw. Δ and CI only: no Holm, no decision, and it never changes an H1 decision."""
+    test = _index(results, "test")
+    r = roster()
+    rows = []
+    for model in r.active_ids:
+        if model == r.reference:
+            continue
+        a, b = _run_of(test, "1-models", r.reference, BASE), _run_of(test, "1-models", model, BASE)
+        cmp = compare_runs(results / a, results / b, "task_success_non_ambiguity") if a and b else None
+        rows.append(Row("S8", model, f"{r.get(model).label} vs {r.get(r.reference).label}, "
+                                     f"{METRICS['task_success_non_ambiguity'].label}", cmp,
+                        decision="no decision (secondary)" if cmp else "not run"))
+    return rows
+
+
+def sensitivity_markdown(rows: list[Row]) -> str:
+    lines = ["| Test | n | Δ (pp) | 95% CI (pp) | NF (pp) | Within −{m:.0f} pp margin? |".format(
+        m=100 * prereg("statistics.ni_margin")), "|---|---|---|---|---|---|"]
+    for row in rows:
+        c = row.comparison
+        if c is None:
+            lines.append(f"| {row.family} · {row.test} | — | — | — | — | not run |")
+            continue
+        ci = "—" if c.ci_lo is None else f"[{_pp(c.ci_lo)}, {_pp(c.ci_hi)}]"
+        within = "—" if c.ci_lo is None else ("yes" if c.ci_lo > -prereg("statistics.ni_margin") else "no")
+        lines.append(f"| {row.family} · {row.test} | {c.n_pairs} | {_pp(c.delta)} | {ci} | {100 * c.noise_floor:.1f} "
+                     f"| {within} |")
+    return "\n".join(lines) + (
+        "\n\nSecondary analysis S8: H1 repeated without the ambiguity slice. Descriptive only: no Holm correction "
+        "and no decision; the confirmatory H1 decisions above stand as graded (strict grading, all cases).\n")
+
+
 def _pp(x: float | None) -> str:
     return "—" if x is None else f"{100 * x:+.1f}"
 
@@ -365,6 +402,12 @@ def write_confirmatory(results: Path = RESULTS, out: Path = OUT) -> Path | None:
         [{"family": r.family, "model": r.model, "test": r.test, "p_holm": r.p_holm, "decision": r.decision,
           "note": r.note, "comparison": r.comparison.to_dict() if r.comparison else None} for r in rows],
         indent=2) + "\n")
+    sens = sensitivity_h1(results)
+    if any(row.comparison for row in sens):
+        (out / "sensitivity-h1.md").write_text(sensitivity_markdown(sens))
+        (out / "sensitivity-h1.json").write_text(json.dumps(
+            [{"family": r.family, "model": r.model, "test": r.test,
+              "comparison": r.comparison.to_dict() if r.comparison else None} for r in sens], indent=2) + "\n")
     return path
 
 

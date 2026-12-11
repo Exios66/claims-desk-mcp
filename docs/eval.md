@@ -100,8 +100,8 @@ Following mailroom-dojo, an error by the model is a zero, and an error by the in
 - **Model calls retry with backoff:** 5 attempts, 1 s base (8 s after a rate limit), 60 s maximum, 0.3 jitter, and
   Retry-After is honoured.
 - **`--max-cost`** is required for a paid backend and is checked before every model call. It is also capped at
-  what is left of the registered $20 total, summed from every `results/*/episodes.jsonl`. A run that reaches the
-  cap stops cleanly with `status: stopped`, and `python -m evals.run --resume results/<run>` finishes only the
+  what is left of the registered total (`budget.total_usd`, $7), summed from every `results/*/episodes.jsonl`. A
+  run that reaches the cap stops cleanly with `status: stopped`, and `python -m evals.run --resume results/<run>` finishes only the
   missing pairs. Resume refuses if the case file changed.
 - **After 3 resume passes a run is final.** Any integrity failures left are accepted as missing: those cases drop
   out of both arms of each comparison. The OpenRouter error finish (`finish_reason: error`) is an integrity failure.

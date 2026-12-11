@@ -2,8 +2,8 @@
 title: "Claims-desk tool-use eval: cost-effective models via OpenRouter, and three ablations"
 type: plan
 created: 2026-12-07
-updated: 2026-12-07
-status: pre-registered   # signed off 2026-12-07 (Q1–Q4 below)
+updated: 2026-12-11
+status: pre-registered   # signed off 2026-12-07 (Q1–Q4 below); roster and caps revised by D3, 2026-12-11
 author: mixed
 methodology: quantitative
 design: "docs/eval.md, evals/experiments.py, docs/case-study.qmd; statistics and record-keeping ported from mailroom-dojo (see Deviations Log D0, D1)"
@@ -42,8 +42,8 @@ the per-case difference and an exact McNemar test on per-case pass/fail flips. T
 replicate runs.
 
 **Output target:** case study (`docs/case-study.qmd`, Results and Limitations). **Language:** en.
-**Budget:** hard cap **$20 total, billed** (OpenRouter's reported cost, not a token estimate). Planned spend about
-$10; see [Budget](#budget).
+**Budget:** hard cap **$7 total, billed** (OpenRouter's reported cost, not a token estimate). Projected spend about
+$3.4, measured on dev; see [Budget](#budget). (Was $20 cap, ≈ $10 planned, before deviation D3.)
 
 ---
 
@@ -89,24 +89,25 @@ difference".
 Pinning rule, frozen: use the model's own provider when OpenRouter offers one with tool support, otherwise the
 highest-precision provider (bf16 before fp8; never fp4 or int4). Send `allow_fallbacks: false` and
 `require_parameters: true`. Use dated model IDs only, never a `~…-latest` alias. Prices below are OpenRouter list
-prices for the pinned endpoint (USD per million tokens, read 2026-12-07). The test-arm estimate uses the heuristic
-token count (±50%, before reasoning tokens).
+prices for the pinned endpoint (USD per million tokens, read 2026-12-07). The test-arm cost is measured: billed cost
+per episode in the dev diagnostic runs, weighted by the test split's slice mix, × 102 cases × 3 runs.
 
-| Role | Model ID | Pinned provider (quantization) | In / out | Temperature | Test arm est. |
+| Role | Model ID | Pinned provider (quantization) | In / out | Temperature | Test arm, measured |
 |---|---|---|---|---|---:|
-| Reference | `anthropic/claude-haiku-5.5` | Anthropic | 0.10 / 0.50 | not accepted (default) | $0.49 |
-| Ablations + H1 | `qwen/qwen3.7-flash` | Alibaba (only endpoint) | 0.03 / 0.13 | 0 | $0.14 |
-| H1 | `openai/gpt-6-luna` | OpenAI (standard tier) | 0.10 / 0.50 | not accepted (default) | $0.49 |
-| H1 | `z-ai/glm-5.3-flash` | Z.AI (fp8) | 0.15 / 0.50 | 0 | $0.65 |
-| H1 | `deepseek/deepseek-v4.1-flash-1017` | DeepSeek | 0.30 / 1.20 | 0 | $1.37 |
-| H1 | `google/gemma-4-26b-a4b-it` | Google | 0.15 / 0.60 | 0 | $0.69 |
-| H1 | `nvidia/nemotron-3.5-lightning` | DeepInfra (bf16) | 0.06 / 0.16 | 0 | $0.25 |
-| H1 | `mistralai/mistral-small-2603` | Mistral (only endpoint) | 0.15 / 0.60 | 0 | $0.69 |
+| Reference + ablations | `anthropic/claude-haiku-5.5` | Anthropic | 0.10 / 0.50 | not accepted (default) | $0.33 |
+| Ablations + H1 | `qwen/qwen3.7-flash` | Alibaba (only endpoint) | 0.03 / 0.13 | 0 | $0.05 |
+| H1 | `openai/gpt-6-luna` | OpenAI (standard tier) | 0.10 / 0.50 | not accepted (default) | $0.05 |
+| H1 | `nvidia/nemotron-3.5-lightning` | CoreWeave (bf16; C3 swap) | 0.07 / 0.20 | 0 | $0.15 |
+
+Removed before the freeze by deviation D3 (2026-12-11), and listed under `removed:` in `evals/models.yaml`:
+DeepSeek V4.1 Flash (its first-party endpoint is excluded by the account's privacy setting), and Mistral Small,
+Gemma 4 26B and GLM-5.3-Flash (list prices above the reference's; the registered C1 drop order).
 
 Two consequences of pinning:
 
-- Pinning to first-party providers costs more than OpenRouter's cheapest route. DeepSeek's own endpoint is about 15×
-  the cheapest fp4 host. This is deliberate: a 4-bit host would measure the host's quantization, not the model.
+- Pinning to first-party providers can cost more than OpenRouter's cheapest route (before D3, DeepSeek's own
+  endpoint was about 15× the cheapest fp4 host). This is deliberate: a 4-bit host would measure the host's
+  quantization, not the model.
   Secondary outcome S5 also reports each model's cheapest-route list price, for context only.
 - The Anthropic and OpenAI endpoints reject a temperature setting, so they run at default sampling while the others
   run at mailroom-dojo's default of temperature 0. The replicate noise floor absorbs the difference, and Limitations
@@ -136,7 +137,7 @@ pass/fail by majority (≥ 2 of 3) for McNemar.
 
 | ID | Family (Holm within) | Prediction | Primary metric | Case set | Tests |
 |---|---|---|---|---|---:|
-| H1 | cost-effective vs reference | each of the 7 roster models is **non-inferior** to Claude Haiku 5.5 (margin −8 pp) | task_success | all 102 | 7 |
+| H1 | cost-effective vs reference | each of the 3 other roster models is **non-inferior** to Claude Haiku 5.5 (margin −8 pp) | task_success | all 102 | 3 |
 | H2 | descriptions | full > one-line descriptions, on Qwen3.7-Flash and on Haiku 5.5 | task_success | all 102 | 2 |
 | H3 | toolbox size | 8 tools > 25 tools (17 decoys), on Qwen3.7-Flash and on Haiku 5.5 | first_tool_correct | 82 tool-using | 2 |
 | H4 | result format | JSON > prose tool results, on Qwen3.7-Flash and on Haiku 5.5 | task_success | 82 tool-using | 2 |
@@ -149,7 +150,8 @@ least two worker models from different providers.
 Notation: Δ is the arm predicted better minus the other arm, in percentage points of per-case success. CI is the
 95% paired percentile bootstrap: 2,000 resamples of cases, seed 42, cases paired by ID (mailroom-dojo
 `paired_bootstrap_delta`). p is the exact two-sided McNemar test on per-case pass/fail flips. Holm correction is
-applied to p within each family; mailroom-dojo has none, and it is added here because H1 has 7 tests. The noise
+applied to p within each family; mailroom-dojo has none, and it is added here because each family has more than
+one test (H1 has 3 since D3; it had 7). The noise
 floor (NF) of a comparison is the larger of the two arms' replicate swings. An arm's replicate swing is the largest
 |difference in mean case success| between any two of its three runs.
 
@@ -180,6 +182,9 @@ still run and reported, but a result other than "supported" is labelled ceiling-
   attempts shown separately. Also each model's cost ratio to Haiku 5.5 and its cheapest-route list price.
 - **S6.** Latency p50 and p95 per arm.
 - **S7.** Each arm's replicate swing.
+- **S8.** (Added by D3, before the pilot.) H1 again without the ambiguity slice: each candidate against Haiku 5.5 on
+  `task_success` over the 92 test cases outside that slice. Δ, CI and noise floor only: no Holm and no decision. The
+  confirmatory H1 decisions use strict grading on all 102 cases. Written to `docs/figures/sensitivity-h1.md`.
 
 Following mailroom-dojo's denominator rule, rates whose denominator the run itself sets get no paired test, only a
 CI. These are calls per task, validation failures per call, and refusal precision and recall.
@@ -202,7 +207,7 @@ than these, and the ablations on other models.
 
 | ID | Parameter | Measured as | Update rule (applied to every arm alike) |
 |---|---|---|---|
-| C1 | billed cost | billed cost per episode per arm in the pilot | Project test spend from billed cost. If the projection is above $12, drop H1 models in this order until it fits: DeepSeek, Mistral, Gemma, GLM. Ablation arms are never dropped. Each drop is logged. |
+| C1 | billed cost | billed cost per episode per arm in the pilot | Project test spend from billed cost. If the projection is above $4 (`budget.test_usd`), drop H1 models in this order until it fits: Nemotron, Luna. (Was $12 with DeepSeek, Mistral, Gemma, GLM before D3, which removed those four.) Ablation arms are never dropped. Each drop is logged. |
 | C2 | cost truth | billed cost compared with the token estimate | Report the ratio. mailroom-dojo saw 1.8–1.9×. Budget checks always use billed cost. |
 | C3 | integrity failures | share of episodes per arm, by cause | If above 2%: a fixable cause (our bug, or a pinned provider that rejects a parameter) is fixed. An unusable pinned provider is replaced by the next provider under the pinning rule; the swap is logged. |
 | C4 | `max_tokens` / `max_turns` | share of episodes stopping on either | If above 1% in any arm, raise the limit for all arms (16k → 32k; 15 → 25 turns). |
@@ -221,27 +226,31 @@ roster and pinning (except C1 drops and C3 swaps), and the one-line descriptions
 - `evals/cases/dev.jsonl`: 98 cases, for the smoke test, pilot and description tuning (Tasks 4–6).
 - `data/claims.db`: synthetic system of record. On disk.
 - `evals/cases/review.md`: hand review of all 200 cases. 0 of 200 reviewed so far.
-- OpenRouter: needs a credential saved to this environment. Reachable from here; not yet configured.
+- OpenRouter: the credential is saved to this environment (Task 4); the key's own limit is $11, about $7.10 left.
 - `evals/models.yaml` and `evals/prereg.yaml`: written in Task 1, frozen in Task 8.
 
 ## Budget
 
-Heuristic billed estimates (±50%, before reasoning tokens):
+Measured projections (D3, 2026-12-11): billed cost per episode per arm from the dev diagnostic runs, weighted by
+each split's slice mix. The planner's dry run (`python -m evals.experiments`), which averages per model, gives a
+little less ($0.59 pilot, $1.84 test).
 
-| Item | Estimate |
-|---|---:|
-| Smoke test | < $0.05 |
-| Dev pilot, 13 arms × 98 cases × 1 run | ≈ $2.5 |
-| Description-tuning check, 2 models × 98 cases × 3 runs | ≈ $0.7 |
-| Test: 8 baseline arms + 6 ablation arms, 3 runs each | ≈ $6.8 |
-| **Planned total** | **≈ $10** |
+| Item | Projection | Cap (`evals/prereg.yaml`) |
+|---|---:|---:|
+| Already spent: smoke tests and diagnostics | $0.12 | — |
+| Dev pilot, 10 arms × 98 cases × 1 run | ≈ $0.63 | $1.25 |
+| Description-tuning check, 2 models × 2 variants × 98 cases × 3 runs | ≈ $0.73 | $1.00 |
+| Test: 4 baseline arms + 6 ablation arms, 102 cases × 3 runs each | ≈ $1.94 | $4.00 |
+| **Total** | **≈ $3.4** | **$7.00** |
 
 Hard caps:
-- Pilot `--max-cost 4`.
-- Tuning check `--max-cost 1.5`.
-- Test `--max-cost 12`.
-- **Total $20, billed.** If C1 still projects above $12 after its drops, work stops and returns to the user before any
-  test spend.
+- Pilot `--max-cost 1.25`.
+- Tuning check `--max-cost 1`.
+- Test `--max-cost 4`.
+- **Total $7, billed**, counting every attempt already recorded. It sits below the OpenRouter key's remaining
+  limit, so the runner stops before the key does. If C1 still projects above $4 after its drops, work stops and
+  returns to the user before any test spend.
+- Before D3 the caps were $4 / $1.5 / $12, with $20 total.
 
 ## Sign-off (2026-12-07)
 
@@ -252,7 +261,8 @@ Hypotheses, decision rules, roster and margins are frozen from here; later chang
   exact McNemar with Holm within each family, a 5 pp smallest effect of interest, the ceiling rule, and integrity
   exclusion from both arms. Grading is code-only.
 - **Q2. H1 non-inferiority margin:** −8 pp.
-- **Q3. Roster:** the 8 models in the roster table.
+- **Q3. Roster:** the 8 models then in the roster table. Cut to 4 by deviation D3 (2026-12-11), at the user's
+  direction.
 - **Q4. Ablation models:** Qwen3.7-Flash and Claude Haiku 5.5.
 
 Operational parameters (C1–C9 outcomes, the description-tuning result) are frozen separately at the `prereg-v1`
@@ -345,18 +355,19 @@ tag (Task 8).
         every turn, no errors. Smoke spend $0.012.
       - Nemotron: its endpoint was withdrawn, so it was re-pinned by C3 (see Calibration applied) and now passes.
       - DeepSeek: its first-party endpoint is excluded by the account's OpenRouter privacy setting ("paid model
-        training"). **Open, the user's decision.**
+        training"). The user dropped it (D3).
       - The ANSWER line was not parsed in 3 of 3 episodes for Qwen3.7-Flash and for Nemotron, a format cause.
-        All three smoke cases are from the ambiguity slice. Rule C5 measures this on the full dev pilot.
+        All three smoke cases are from the ambiguity slice. Followed up in the diagnostics
+        (`results/diagnostics-2026-12-11.md`); C5 applied (see Calibration applied).
 
-### Task 5: Dev pilot of every arm (≈ $2.5, cap $4)
+### Task 5: Dev pilot of every arm (≈ $0.63, cap $1.25)
 **Files:** `results/*-dev/`, `results/pilot-calibration.md`
 
-- [ ] `python -m evals.experiments --split dev --runs 1 --run --max-cost 4`; resume until complete
+- [ ] `python -m evals.experiments --split dev --runs 1 --run --max-cost 1.25`; resume until complete
 - [ ] Write `results/pilot-calibration.md`: C1–C8 measured per arm, and the rule each one triggers
 - [ ] Read 10 failing transcripts per model; separate harness or grader bugs from model behaviour
 
-### Task 6: One round of description tuning (≈ $0.7, cap $1.5)
+### Task 6: One round of description tuning (≈ $0.73, cap $1)
 **Files:** `src/claims_mcp/tools/*.py` (descriptions only), `ci/tool_schemas.json`, `results/*-dev-tuning/`
 
 - [ ] From the pilot's dev failures only, revise the **full** descriptions once. The one-line descriptions and all
@@ -381,10 +392,10 @@ tag (Task 8).
 - [ ] Fill in the `freeze:` frontmatter (tag, commit, the two case-file sha256s, the two YAML sha256s), then commit.
       Changes after the tag may touch only that frontmatter.
 
-### Task 9: Test runs (≈ $6.8, cap $12)
+### Task 9: Test runs (≈ $1.94, cap $4)
 **Files:** `results/*-test/`, `results/experiments.json`
 
-- [ ] `python -m evals.experiments --run --max-cost 12` on the tag; resume until complete or 3 passes
+- [ ] `python -m evals.experiments --run --max-cost 4` on the tag; resume until complete or 3 passes
 - [ ] All arms finish within 7 days of the first test episode
 - [ ] Check every arm: `complete: true`, frozen commit (not dirty), case sha matches, served provider = pinned
 
@@ -392,7 +403,8 @@ tag (Task 8).
 **Files:** `docs/figures/confirmatory.md`, `docs/figures/*`
 
 - [ ] `python -m evals.report`; recompute one test by hand with `python -m evals.compare` and match it
-- [ ] Record all 13 decisions (H1: 7, H2: 2, H3: 2, H4: 2) exactly as the rules give them
+- [ ] Record all 9 decisions (H1: 3, H2: 2, H3: 2, H4: 2) exactly as the rules give them
+- [ ] Report S8 (`docs/figures/sensitivity-h1.md`) next to H1, labelled secondary
 
 ### Task 11: Write up
 **Files:** `docs/case-study.qmd`
@@ -416,8 +428,8 @@ The project is complete when:
 - [ ] `results/pilot-calibration.md` covers C1–C9, and every triggered rule is listed under "Calibration applied"
 - [ ] Every test arm has `summary.json` with `complete: true`, at most 2% integrity failures, the frozen commit and
       case sha, and served provider = pinned on every turn
-- [ ] `docs/figures/confirmatory.md` gives a decision for all 13 confirmatory tests
-- [ ] Total billed spend ≤ $20, summed from every `episodes.jsonl` (all attempts)
+- [ ] `docs/figures/confirmatory.md` gives a decision for all 9 confirmatory tests
+- [ ] Total billed spend ≤ $7, summed from every `episodes.jsonl` (all attempts)
 - [ ] `docs/case-study.qmd` renders and has no placeholder Results section
 
 ## Calibration applied
@@ -431,6 +443,18 @@ The project is complete when:
     first-party endpoint, and the highest precision left without fp4 or int4 is `coreweave/bf16`.
   - Change: the pin moves to `coreweave/bf16` (CoreWeave, bf16, $0.07 / $0.20).
   - Re-smoke: served provider CoreWeave on every turn, cost billed, no errors.
+  - Commit: the one that adds this line.
+- **C5, ANSWER-line instruction (diagnostics, 2026-12-11; applied before the pilot by the user's decision, D3).**
+  - Measured: ANSWER parsed in 6 of 11 episodes for Gemma (unquoted JSON keys), 10 of 11 for Mistral, 8 of 11 for
+    Qwen3.7-Flash and for Nemotron (no ANSWER line on replies that ask a clarifying question). All below 97%; the
+    cause is format.
+  - Rule C5: one revision of the ANSWER instruction, applied to all arms. This was the one; no second revision.
+  - Change (`agent/harness.py` SYSTEM_PROMPT): the line must also end replies that ask a clarifying question,
+    decline, or answer without tools; the object must be valid JSON with double-quoted keys; one example is given.
+  - Re-check on the same dev cases: Gemma 11/11, Mistral 11/11, Haiku 11/11, Qwen 8/11, Nemotron 7/11. The
+    committed prompt's hash (fab70f5e…) equals the hash of the runs checked (`results/*-dev-diag-c5/`).
+  - What remains for Qwen and Nemotron is model behaviour (a second test with a reminder in the user turn changed
+    nothing). Under the plan it is an output failure and scores as a zero.
   - Commit: the one that adds this line.
 
 ## Deviations Log
@@ -507,3 +531,25 @@ This repo has no research-project scaffold, so the log lives here.
       - every one accepts `reasoning` and tools;
       - temperature is unsupported on Haiku 5.5 and GPT-6 Luna, as registered;
       - each model's canonical slug (the ID plus a date) is recorded and accepted by the served-model check.
+- **D3 (2026-12-11, the user's decisions after the diagnostic runs; before the pilot and the freeze; dev data
+  only).** The diagnostics (`results/diagnostics-2026-12-11.md`: 13 arms × 8 dev cases, one per slice, $0.066; then
+  the C5 checks) raised four questions. The user decided:
+  1. **ANSWER instruction: revise it.** C5 applied once, on the diagnostic evidence rather than on the full pilot
+     as C5 describes, so the pilot measures the revised instruction. C5's one revision is used up.
+  2. **Grading: keep it strict.** Dev case ambiguity-009 has only one matching claim, a flaw in the
+     `ambiguity()` surname loop of `evals/build_cases.py`, and ambiguity-014 is arguable. The case review stays
+     with Task 3; the test split is not affected. Secondary outcome S8 (H1 without the ambiguity slice, no
+     decision) is pre-registered now, before any pilot or test data, so the effect of the slice can be seen.
+  3. **DeepSeek: drop it.** Its first-party endpoint is excluded by the account's privacy setting, and the
+     pinning rule allows no other.
+  4. **A more conservative design that spends less.** Mistral Small, Gemma 4 26B and GLM-5.3-Flash are removed.
+     Their list prices are above the reference's, and they are the rest of the registered C1 drop order. The
+     cut uses price, not scores: on the 8 diagnostic cases GLM scored 8/8, Mistral 5/8 and Gemma 3/8, so it does
+     not remove only weak models. Consequences:
+     - the roster is 4 models; H1 has 3 tests (Qwen3.7-Flash, GPT-6 Luna, Nemotron 3.5 Lightning vs Haiku 5.5);
+       the confirmatory family is 9 tests. The ablations are unchanged;
+     - with Holm's m = 3 instead of 7, the "inferior" decision needs less correction. "Non-inferior" uses only
+       the CI, so it is unchanged. Power per comparison is unchanged (102 cases);
+     - C1's drop order is Nemotron, then Luna;
+     - caps: total $7 (was $20), pilot $1.25 (was $4), tuning $1 (was $1.5), test $4 (was $12), from measured
+       costs. The projected spend is ≈ $3.4 including the $0.12 already spent.

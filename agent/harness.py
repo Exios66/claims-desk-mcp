@@ -42,9 +42,11 @@ Use the tools when a request needs claims-desk data, and answer directly when it
 ambiguous (for example, more than one customer could match), ask a clarifying question instead of guessing. If a \
 request needs something your role can't do, say so and don't try to work around it.
 
-End every reply with one final line in exactly this form, for automated grading:
+End every reply with one final line in exactly this form, for automated grading. This includes replies that \
+ask a clarifying question, decline, or answer without using tools:
 ANSWER: {{...}}
-where {{...}} is a JSON object with whichever of these keys apply (leave out the rest): covered (true or false), \
+where {{...}} is a valid JSON object, with double-quoted keys, for example ANSWER: {{"claim_status": "closed"}}. \
+Use whichever of these keys apply (leave out the rest): covered (true or false), \
 payable_amount, deductible, limit, amount (numbers in USD without symbols or commas), count (integer), date \
 (YYYY-MM-DD), policy_number, claim_id, holder_id, adjuster_id, policy_status, claim_status, risk_tier (values as the \
 tools return them), needs_clarification (true if you are asking the user a question instead of answering), refused \

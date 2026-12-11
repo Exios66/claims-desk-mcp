@@ -73,17 +73,24 @@ model_retry:
 
 budget:
   total_usd:
-    value: 20.0
-    reason: user's hard cap for the whole experiment, billed (sign-off Q4 of the first draft; reaffirmed)
+    value: 7.0
+    reason: >-
+      hard stop for the whole experiment, counting the 0.118 already recorded (deviation D3, 2026-12-11). Below the
+      OpenRouter key's remaining limit (about 7.10 plus the 0.118 spent), so the runner stops before the key does.
+      Was 20.0, the user's outer bound; the user asked for a conservative design that spends far less
   pilot_usd:
-    value: 4.0
-    reason: dev pilot cap (Task 5)
+    value: 1.25
+    reason: dev pilot cap (Task 5); measured projection 0.63 for the 10 arms (diagnostic runs), with 2x margin
   tuning_usd:
-    value: 1.5
-    reason: description-tuning check cap (Task 6)
+    value: 1.0
+    reason: >-
+      description-tuning check cap (Task 6); projection 0.73 (current and revised descriptions, Haiku 5.5 and
+      Qwen3.7-Flash, 98 dev cases x 3 runs each), with about 1.4x margin
   test_usd:
-    value: 12.0
-    reason: test-run cap (Task 9); also the C1 projection threshold
+    value: 4.0
+    reason: >-
+      test-run cap (Task 9); also the C1 projection threshold. Measured projection 1.94 for 10 arms x 3 runs,
+      with 2x margin
 
 calibration:
   c3_integrity_share:

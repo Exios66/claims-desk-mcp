@@ -23,6 +23,7 @@ from evals.compare import (
     mcnemar,
     paired_bootstrap,
     percentile_indices,
+    sensitivity_h1,
 )
 from evals.registry import prereg, roster
 
@@ -127,7 +128,7 @@ def write_run(root, name: str, model: str, pattern: dict, *, descriptions="full"
     return {"model": model, "descriptions": descriptions, "decoys": decoys, "result_format": fmt, "results": name}
 
 
-def test_confirmatory_decides_all_thirteen_tests(tmp_path):
+def test_confirmatory_decides_every_registered_test(tmp_path):
     r = roster()
     good = {f"c{i}": [True] * 3 for i in range(60)}
     worse = {f"c{i}": [i >= 20] * 3 for i in range(60)}
@@ -143,7 +144,8 @@ def test_confirmatory_decides_all_thirteen_tests(tmp_path):
             idx[e]["arms"].append({**idx["1-models"]["arms"][r.ids.index(m)]})
     (tmp_path / "experiments-test.json").write_text(json.dumps(idx))
     rows = confirmatory(tmp_path)
-    assert len(rows) == 13
+    # H1: every active candidate against the reference; H2-H4: one test per ablation model each (9 since D3)
+    assert len(rows) == (len(r.active_ids) - 1) + 3 * len(r.ablation_ids) == 9
     by = {(row.family, row.model): row.decision for row in rows}
     assert all(by[("H1", m)] == "non-inferior" for m in r.ids if m != r.reference)
     assert all(by[("H2", m)] == "supported" for m in r.ablation_ids)
@@ -158,3 +160,25 @@ def test_incomplete_family_is_not_decided(tmp_path):
     (tmp_path / "experiments-test.json").write_text(json.dumps(idx))
     rows = [row for row in confirmatory(tmp_path) if row.family == "H1"]
     assert {row.decision for row in rows} == {"family incomplete", "not run"}
+
+
+def test_sensitivity_h1_leaves_out_the_ambiguity_slice_and_decides_nothing(tmp_path):
+    r = roster()
+    cand = next(m for m in r.active_ids if m != r.reference)
+    ref = [{"case_id": f"c{i}", "run": k, "slice": "ambiguity" if i < 10 else "single_lookup", "expects_tools": True,
+            "integrity_failure": False, "task_success": True, "first_tool_correct": True}
+           for i in range(40) for k in range(3)]
+    # the candidate fails only the ten ambiguity cases
+    other = [{**g, "task_success": g["slice"] != "ambiguity"} for g in ref]
+    for name, gs in (("ref", ref), ("cand", other)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "grades.jsonl").write_text("".join(json.dumps(g) + "\n" for g in gs))
+        (tmp_path / name / "summary.json").write_text(json.dumps({"complete": True, "degraded": False}))
+    arms = [{"model": m, "descriptions": "full", "decoys": False, "result_format": "json", "results": n}
+            for m, n in ((r.reference, "ref"), (cand, "cand"))]
+    (tmp_path / "experiments-test.json").write_text(json.dumps({"1-models": {"arms": arms}}))
+    strict = next(row for row in confirmatory(tmp_path) if row.model == cand)
+    sens = next(row for row in sensitivity_h1(tmp_path) if row.model == cand)
+    assert strict.comparison.delta == pytest.approx(-0.25) and strict.comparison.n_pairs == 40
+    assert sens.comparison.delta == 0 and sens.comparison.n_pairs == 30
+    assert sens.family == "S8" and sens.p_holm is None and "no decision" in sens.decision
