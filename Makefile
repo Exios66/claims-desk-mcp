@@ -1,7 +1,8 @@
 # Convenience wrappers. CI itself is ci/run.sh (POSIX sh); these targets only call it.
-.PHONY: help install test lint ci ci-fast ci-container schemas schemas-update data data-check cases cases-check eval-oracle eval-haiku eval-smoke experiments report architecture demo-check oauth-check audit hooks clean
+.PHONY: help install test lint ci ci-fast ci-container schemas schemas-update data data-check cases cases-check eval-oracle eval-haiku eval-smoke experiments report site architecture demo-check oauth-check audit hooks clean
 
 PY ?= python3
+QUARTO ?= quarto
 
 help:  ## list targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*## /\t/' | expand -t 18
@@ -57,6 +58,11 @@ experiments:  ## dry run of the four experiments: plan and estimated cost (spend
 
 report:  ## case-study figures and tables from results/experiments-test.json
 	$(PY) -m evals.report
+
+site:  ## render the case study to docs/index.html, one self-contained file for GitHub Pages (needs Quarto)
+	rm -rf .site-build && cp -r docs .site-build
+	cd .site-build && $(QUARTO) render case-study.qmd -M embed-resources:true
+	cp .site-build/case-study.html docs/index.html && rm -rf .site-build
 
 architecture:  ## redraw the architecture diagram (light and dark)
 	$(PY) docs/make_architecture.py
