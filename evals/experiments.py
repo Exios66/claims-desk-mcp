@@ -11,8 +11,8 @@ pinned endpoint and case file is reused when complete and resumed when partial.
 
   python -m evals.experiments                                   # dry run on the test split: plan and cost
   python -m evals.experiments --split dev --runs 1              # dry run of the dev pilot
-  python -m evals.experiments --split dev --runs 1 --run --max-cost 4
-  python -m evals.experiments --run --max-cost 12               # test runs (needs the prereg-v1 tag)
+  python -m evals.experiments --split dev --runs 1 --run --max-cost 1.25
+  python -m evals.experiments --run --max-cost 4                # test runs (needs the prereg-v1 tag)
 
 The estimate uses measured cost per attempt from earlier runs of the same model (billed where
 the provider reported it) when there are any, else a token count of the prompt and tool
