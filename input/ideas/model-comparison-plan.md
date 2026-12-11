@@ -337,10 +337,17 @@ tag (Task 8).
 ### Task 4: Credential and smoke test (< $0.05)
 **Files:** `results/*-dev-smoke/`
 
-- [ ] Save the OpenRouter credential to this environment (secure form; never pasted in chat)
-- [ ] For each roster model: run the dev split with `--limit 3`, `--tag smoke` and `--max-cost 0.25`
+- [x] Save the OpenRouter credential to this environment (secure form; never pasted in chat)
+- [x] For each roster model: run the dev split with `--limit 3`, `--tag smoke` and `--max-cost 0.25`
 - [ ] Check each model: no 4xx errors; served provider = pinned; billed cost present; ANSWER parsed; tool calls
       well-formed. A failure here goes to C3.
+      - 2026-12-11, 6 of 8 pass the infrastructure checks: served provider = pinned on every turn, billed cost on
+        every turn, no errors. Smoke spend $0.012.
+      - Nemotron: its endpoint was withdrawn, so it was re-pinned by C3 (see Calibration applied) and now passes.
+      - DeepSeek: its first-party endpoint is excluded by the account's OpenRouter privacy setting ("paid model
+        training"). **Open, the user's decision.**
+      - The ANSWER line was not parsed in 3 of 3 episodes for Qwen3.7-Flash and for Nemotron, a format cause.
+        All three smoke cases are from the ambiguity slice. Rule C5 measures this on the full dev pilot.
 
 ### Task 5: Dev pilot of every arm (≈ $2.5, cap $4)
 **Files:** `results/*-dev/`, `results/pilot-calibration.md`
@@ -416,6 +423,15 @@ The project is complete when:
 ## Calibration applied
 
 (Filled in Task 7. One line per change: parameter, measured value, rule, change made, commit.)
+
+- **C3, Nemotron 3.5 Lightning pin (Task 4 smoke, 2026-12-11).**
+  - Measured: 3 of 3 episodes were 404. The pinned `deepinfra/bf16` endpoint has been withdrawn; DeepInfra now
+    serves this model only at fp4.
+  - Rule C3: an unusable pinned provider is replaced by the next provider under the pinning rule. There is no
+    first-party endpoint, and the highest precision left without fp4 or int4 is `coreweave/bf16`.
+  - Change: the pin moves to `coreweave/bf16` (CoreWeave, bf16, $0.07 / $0.20).
+  - Re-smoke: served provider CoreWeave on every turn, cost billed, no errors.
+  - Commit: the one that adds this line.
 
 ## Deviations Log
 

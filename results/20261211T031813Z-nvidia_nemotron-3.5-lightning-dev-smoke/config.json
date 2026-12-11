@@ -1,0 +1,57 @@
+{
+  "model": "nvidia/nemotron-3.5-lightning",
+  "backend": "openrouter",
+  "split": "dev",
+  "runs": 1,
+  "n_cases": 3,
+  "case_ids": [
+    "ambiguity-002",
+    "ambiguity-005",
+    "ambiguity-008"
+  ],
+  "effort": "medium",
+  "strict": false,
+  "descriptions": "full",
+  "decoys": false,
+  "limited": true,
+  "result_format": "json",
+  "max_turns": 15,
+  "max_tokens": 16000,
+  "base_url": null,
+  "endpoint": {
+    "endpoint": "deepinfra/bf16",
+    "provider_name": "DeepInfra",
+    "quantization": "bf16",
+    "temperature": 0
+  },
+  "concurrency": 8,
+  "cases_file": "/home/user/claims-desk-mcp/evals/cases/dev.jsonl",
+  "cases_sha256": "77df6e7c10114972cdffe352d5ffdc96247894a7836ef66db4b3489e52bfcb3b",
+  "prompt_sha256": "726d28f91c27b4f57068f1e9bf8ee0641def3bc4c61281f4f861ac74b234b2cd",
+  "versions": {
+    "python": "3.13.18",
+    "anthropic": "2.17.0",
+    "openai": "3.65.0",
+    "mcp": "2.3.0"
+  },
+  "git_commit": "b971522",
+  "git_tags": [],
+  "deviations": [],
+  "started_at": "20261211T031813Z",
+  "tag": "smoke",
+  "status": "incomplete",
+  "remaining_pairs": 3,
+  "finished_at": "20261211T031829Z",
+  "sessions": [
+    {
+      "started_at": "20261211T031813Z",
+      "status": "incomplete",
+      "pairs_attempted": 3,
+      "spent_usd": 0.0,
+      "wall_s": 16.3,
+      "git_commit": "b971522"
+    }
+  ],
+  "final": false,
+  "wall_s": 16.3
+}
