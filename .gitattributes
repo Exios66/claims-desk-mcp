@@ -1,2 +1,3 @@
 *.db binary
 data/staging/*.csv -diff
+docs/index.html linguist-generated=true -diff

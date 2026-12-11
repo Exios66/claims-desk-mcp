@@ -12,3 +12,4 @@ logs/
 .env
 var/
 .ci/
+.site-build/

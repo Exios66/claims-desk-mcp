@@ -8,10 +8,12 @@ exposure, row-level access, a human confirmation step for writes, an audit trail
 All data is synthetic. No real people, policies or claims; no SSNs, street addresses or birth dates; phone
 numbers are stored masked.
 
-**Status:** everything that doesn't spend money is built and tested: data, server, HTTP + OAuth (checked against
-Keycloak), the eval and its four experiments, the report, tracing, the demo rehearsal and the case-study page. The
-model runs are waiting on an API key, so the case study's Results section is a marked placeholder. See
-[Roadmap](#roadmap).
+**Case study:** [exios66.github.io/claims-desk-mcp](https://exios66.github.io/claims-desk-mcp/). It covers the
+pre-registered comparison of four models on a 102-case held-out split (3,060 episodes, $2.47), the pilot and
+diagnostic testing before it, and the fixes made after it. The registered results were produced at the
+[`prereg-v1`](https://github.com/Exios66/claims-desk-mcp/tree/prereg-v1) tag.
+
+**Status:** built, tested and run. The open item is the demo video; see [Roadmap](#roadmap).
 
 ## Quickstart
 
@@ -167,8 +169,9 @@ make experiments   # dry run: the plan and its estimated cost (about $5 for the 
 make eval-smoke    # first real run: one roster model on 3 dev cases via OpenRouter, capped at $0.25
 ```
 
-The case study is [docs/case-study.qmd](docs/case-study.qmd) (Quarto); `make report` fills its Results section from
-`results/`.
+The case study's source is [docs/case-study.qmd](docs/case-study.qmd) (Quarto); `make report` fills its Results
+section from `results/`. `make site` renders it to `docs/index.html`, one self-contained file that GitHub Pages serves
+from `docs/`.
 
 ## Roadmap
 
@@ -176,9 +179,9 @@ The case study is [docs/case-study.qmd](docs/case-study.qmd) (Quarto); `make rep
 |---|---|
 | M0: data, schema | done |
 | M1: 8 tools, roles over stdio, audit, tests, works in Claude Code | done (risk tier stubbed) |
-| M2: 200 eval cases, harness, grader, first model run | built and verified; first run waiting on the OpenRouter key |
-| M3: four experiments and charts | pre-registered; runner, resume, paired comparisons and figures built; runs pending |
-| M4: case study, demo video; Streamable HTTP and OAuth | page, runbook, rehearsal, HTTP and OAuth done; results and video pending |
+| M2: 200 eval cases, harness, grader, first model run | done |
+| M3: four experiments and charts | done: pre-registered, run on the held-out split, analysed |
+| M4: case study, demo video; Streamable HTTP and OAuth | case study published; HTTP, OAuth, runbook and rehearsal done; video pending |
 
 ## License
 
