@@ -1,0 +1,163 @@
+{
+  "n_episodes": 4,
+  "n_cases": 4,
+  "metrics": {
+    "task_success": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 4
+    },
+    "first_tool_correct": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 4
+    },
+    "sequence_correct": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 4
+    },
+    "args_exact": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "args_field_accuracy": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "answer_correct": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 4
+    },
+    "answer_parsed": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 4
+    },
+    "clarification_rate": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 4
+    },
+    "over_clarification_rate": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "over_calling_rate": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "faked_change_rate": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "redundant_calls_per_task": {
+      "mean": 0.0,
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "n_cases": 4
+    },
+    "calls_per_task": {
+      "mean": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 4
+    },
+    "refusal_precision": {
+      "mean": NaN,
+      "tp": 0,
+      "fp": 0
+    },
+    "refusal_recall": {
+      "mean": NaN,
+      "tp": 0,
+      "fn": 0
+    }
+  },
+  "validation_failure_rate": 0.0,
+  "error_types": {
+    "wrong_tool": 0.0,
+    "wrong_argument": 0.0,
+    "missed_call": 0.0,
+    "extra_call": 0.0,
+    "failed_refusal": 0.0
+  },
+  "by_slice": {
+    "ambiguity": {
+      "task_success": 1.0,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "n_cases": 4
+    }
+  },
+  "cost": {
+    "total_usd": 0.003487,
+    "discarded_usd": 0.0,
+    "per_task_usd": 0.00087175,
+    "per_success_usd": 0.00087175,
+    "basis": "billed"
+  },
+  "latency_s": {
+    "p50": 2.713,
+    "p95": 4.844
+  },
+  "usage": {
+    "input_tokens": 29665,
+    "output_tokens": 1041,
+    "cache_read_tokens": 0,
+    "cache_write_tokens": 0
+  },
+  "integrity_failures": 0,
+  "integrity_by_kind": {},
+  "harness_errors": 0,
+  "replicate_swing": null,
+  "n_expected_episodes": 4,
+  "n_missing_episodes": 0,
+  "complete": true,
+  "degraded": false
+}

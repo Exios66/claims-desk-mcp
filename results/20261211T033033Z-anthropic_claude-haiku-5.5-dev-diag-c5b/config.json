@@ -1,0 +1,58 @@
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "backend": "openrouter",
+  "split": "dev",
+  "runs": 1,
+  "n_cases": 4,
+  "case_ids": [
+    "ambiguity-002",
+    "ambiguity-005",
+    "ambiguity-008",
+    "ambiguity-009"
+  ],
+  "effort": "medium",
+  "strict": false,
+  "descriptions": "full",
+  "decoys": false,
+  "limited": true,
+  "result_format": "json",
+  "max_turns": 15,
+  "max_tokens": 16000,
+  "base_url": null,
+  "endpoint": {
+    "endpoint": "anthropic",
+    "provider_name": "Anthropic",
+    "quantization": "unknown",
+    "temperature": null
+  },
+  "concurrency": 8,
+  "cases_file": "/home/user/claims-desk-mcp/evals/cases/dev.jsonl",
+  "cases_sha256": "77df6e7c10114972cdffe352d5ffdc96247894a7836ef66db4b3489e52bfcb3b",
+  "prompt_sha256": "fab70f5e7942e2098f869cb8ad6b17daf1c070ea8ce31a97cb4a17ff31f55f55",
+  "versions": {
+    "python": "3.13.18",
+    "anthropic": "2.17.0",
+    "openai": "3.65.0",
+    "mcp": "2.3.0"
+  },
+  "git_commit": "f051396",
+  "git_tags": [],
+  "deviations": [],
+  "started_at": "20261211T033033Z",
+  "tag": "diag-c5b",
+  "status": "complete",
+  "remaining_pairs": 0,
+  "finished_at": "20261211T033039Z",
+  "sessions": [
+    {
+      "started_at": "20261211T033033Z",
+      "status": "complete",
+      "pairs_attempted": 4,
+      "spent_usd": 0.003487,
+      "wall_s": 5.3,
+      "git_commit": "f051396"
+    }
+  ],
+  "final": true,
+  "wall_s": 5.3
+}
