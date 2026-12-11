@@ -653,3 +653,5 @@ in `docs/case-study.qmd`, section "After the study: fixing the weak points".
 - New runs are indexed in `results/experiments-<split>-v2.json`, so they cannot overwrite the v1 index.
 - The test split has been seen. Any confirmatory claim about the fixed harness needs newly generated held-out
   cases and a new pre-registration.
+- **Mini-pilot of the fixes** (approved by the user, 2026-12-11; $0.035, dev only, tagged `diag-v2`): 79 of 80
+  against 77 of 80 for the v1 dev pilot on the same 8 cases. Report: `results/diagnostics-v2-2026-12-11.md`.

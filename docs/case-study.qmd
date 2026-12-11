@@ -232,7 +232,7 @@ Everything in this subsection is exploratory: it comes from reading grades and t
 
 The registered results above stand as they are. They were produced at the `prereg-v1` tag (commit `db92421`) and
 are regenerated from the run folders by `make report`. What follows was done after them, for future runs. It is
-not part of the confirmatory analysis, and none of it has been measured on a live model yet.
+not part of the confirmatory analysis.
 
 The diagnostics, the pilot and the test runs exposed four weak points. Each fix is the smallest change that
 removes the cause, and each has a test that reproduces the recorded failure without a model call
@@ -279,8 +279,23 @@ That is an estimate from token counts. Luna, at $0.00012, would still be cheaper
   metric would change what H3 measured.
 - Server-side enforcement of the claim workflow across a whole request is a production change; see below.
 - The test split has now been seen. A confirmatory claim about the fixed harness needs freshly generated held-out
-  cases and a new pre-registration. A small dev-split check is the next step, about $0.07 for the diagnostic
-  mini-pilot.
+  cases and a new pre-registration.
+
+**A first check on live models** *(exploratory; `results/diagnostics-v2-2026-12-11.md`, $0.035)*. The 8 diagnostic
+dev cases were run through all 10 configurations with the fixes on, 1 run each.
+
+- **Task success** was 79 of 80, against 77 of 80 for the v1 dev pilot on the same cases.
+- **The repair fired 5 times.** Each request came back as a line alone, with no tool calls. Four turned a right
+  reply into a pass. The fifth was a clarifying question that the model repaired to `ANSWER: {}`, so it still
+  fails: the repair records what the model says, and it does not supply the answer.
+- **Haiku** went from 0% of its input cached to 67%. Its cost per episode fell 45%, before the cache writes of a
+  short run are spread over a longer one.
+- **The other models** cost a little more per episode. The new prompt started their caches cold, and the repair and
+  the key definitions add tokens.
+- **Not exercised.** None of these cases tests the refusal wording, and none of them tripped over a key name.
+
+With 8 cases and 1 run each, this shows the fixes work and do no visible harm. It does not measure their size.
+
 
 ## What I'd do for production
 
