@@ -182,3 +182,28 @@ def test_sensitivity_h1_leaves_out_the_ambiguity_slice_and_decides_nothing(tmp_p
     assert strict.comparison.delta == pytest.approx(-0.25) and strict.comparison.n_pairs == 40
     assert sens.comparison.delta == 0 and sens.comparison.n_pairs == 30
     assert sens.family == "S8" and sens.p_holm is None and "no decision" in sens.decision
+
+
+def test_write_confirmatory_writes_both_secondary_h1_analyses(tmp_path):
+    from evals.compare import write_confirmatory
+
+    r = roster()
+    cand = next(m for m in r.active_ids if m != r.reference)
+    ref = [{"case_id": f"c{i}", "run": k, "slice": "single_lookup", "expects_tools": True, "integrity_failure": False,
+            "task_success": True, "task_success_lenient": True, "first_tool_correct": True}
+           for i in range(30) for k in range(3)]
+    # the candidate fails ten cases strictly, but only on the key name, so S9 sees no difference
+    other = [{**g, "task_success": int(g["case_id"][1:]) >= 10} for g in ref]
+    for name, gs in (("ref", ref), ("cand", other)):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "grades.jsonl").write_text("".join(json.dumps(g) + "\n" for g in gs))
+        (tmp_path / name / "summary.json").write_text(json.dumps({"complete": True, "degraded": False}))
+    arms = [{"model": m, "descriptions": "full", "decoys": False, "result_format": "json", "results": n}
+            for m, n in ((r.reference, "ref"), (cand, "cand"))]
+    (tmp_path / "experiments-test.json").write_text(json.dumps({"1-models": {"arms": arms}}))
+    write_confirmatory(tmp_path, tmp_path / "out")
+    recs = {(x["family"], x["model"]): x for x in json.loads((tmp_path / "out" / "sensitivity-h1.json").read_text())}
+    assert recs[("S9", cand)]["comparison"]["delta"] == 0
+    assert recs[("S8", cand)]["comparison"]["delta"] == pytest.approx(-1 / 3, abs=1e-4)
+    text = (tmp_path / "out" / "sensitivity-h1.md").read_text()
+    assert "## S8" in text and "## S9" in text

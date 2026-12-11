@@ -58,6 +58,14 @@
       ],
       "n_cases": 98
     },
+    "task_success_lenient": {
+      "mean": 0.9795918367346939,
+      "ci95": [
+        0.9489795918367347,
+        1.0
+      ],
+      "n_cases": 98
+    },
     "clarification_rate": {
       "mean": 1.0,
       "ci95": [

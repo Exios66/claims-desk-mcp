@@ -105,5 +105,19 @@ point at the tools rather than the ANSWER line:
 - Qwen's multi_step-001: it didn't use `list_claims` to find the claim.
 - Luna's argument_extraction-010: `get_policy` before `check_coverage`, and it still succeeded.
 
-There is little for a revision to fix. The admission rule (Δ ≥ 0 and CI lower bound > −2 pp on both models, and
-> max(0, NF) on one) is unlikely to be met on that basis. The decision is the user's.
+**Decision (user, 2026-12-11; plan D4): skipped.** The descriptions are unchanged and nothing was spent.
+
+## Secondary S9: lenient key matching (added after this report; plan D4)
+
+S9 repeats H1 with ANSWER keys matched by a fixed alias rule (`lenient_values` in `evals/grade.py`). The pilot runs
+were re-graded to add `task_success_lenient`; every strict grade is unchanged.
+
+| Arm | Strict | Lenient (S9) | Episodes rescued |
+|---|---:|---:|---:|
+| Haiku 5.5 | 99.0% | 100.0% | 1 (`expiry_date`) |
+| GPT-6 Luna | 95.9% | 99.0% | 3 (`amount` for `deductible` or `limit`) |
+| Qwen3.7-Flash | 86.7% | 86.7% | 0 |
+| Nemotron 3.5 Lightning | 76.5% | 84.7% | 8 of its 10 wrong-key failures |
+
+Nemotron's two wrong-key failures the rule does not rescue are a name for an ID (`adjuster`: "Joshua Owens" for
+`adjuster_id`) and `claim_status` in place of `change_applied`. Missing ANSWER lines are not rescued.

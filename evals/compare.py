@@ -15,7 +15,7 @@ both (mailroom-dojo "integrity excluded from both"). Every number comes from eva
 
   python -m evals.compare results/A results/B --metric task_success
   python -m evals.compare --confirmatory          # results/experiments-test.json -> docs/figures/confirmatory.md
-                                                  # (and sensitivity-h1.md, secondary S8)
+                                                  # (and sensitivity-h1.md, secondaries S8 and S9)
 """
 
 from __future__ import annotations
@@ -62,7 +62,17 @@ METRICS: dict[str, Metric] = {m.name: m for m in [
            "task success, multi_step slice"),
     Metric("task_success_non_ambiguity", "task_success", lambda g: g.get("slice") != "ambiguity",
            "task success, all cases but the ambiguity slice"),
+    Metric("task_success_lenient", "task_success_lenient", None,
+           "task success, ANSWER keys matched by alias (evals/grade.py lenient_values)"),
 ]}
+
+# Secondary H1 analyses: no Holm, no decision. S8 by deviation D3, S9 by deviation D4, both before any test data.
+SENSITIVITY = [
+    ("S8", "task_success_non_ambiguity",
+     "H1 repeated without the ambiguity slice, whose dev cases had a generator flaw."),
+    ("S9", "task_success_lenient", "H1 repeated with ANSWER keys matched by a fixed alias rule (claim_count for count, "
+                                   "expiry_date for date, amount for deductible, ...), written after the dev pilot."),
+]
 
 
 def load_grades(run_dir: Path) -> list[dict]:
@@ -331,9 +341,10 @@ def confirmatory(results: Path = RESULTS) -> list[Row]:
     return rows
 
 
-def sensitivity_h1(results: Path = RESULTS) -> list[Row]:
-    """Secondary S8 (pre-registered by deviation D3): H1 again without the ambiguity slice, whose dev cases had a
-    generator flaw. Δ and CI only: no Holm, no decision, and it never changes an H1 decision."""
+def sensitivity_h1(results: Path = RESULTS, metric: str = "task_success_non_ambiguity",
+                   family: str = "S8") -> list[Row]:
+    """A secondary H1 analysis (SENSITIVITY): each candidate against the reference on `metric`. Δ and CI only: no
+    Holm, no decision, and it never changes an H1 decision."""
     test = _index(results, "test")
     r = roster()
     rows = []
@@ -341,14 +352,13 @@ def sensitivity_h1(results: Path = RESULTS) -> list[Row]:
         if model == r.reference:
             continue
         a, b = _run_of(test, "1-models", r.reference, BASE), _run_of(test, "1-models", model, BASE)
-        cmp = compare_runs(results / a, results / b, "task_success_non_ambiguity") if a and b else None
-        rows.append(Row("S8", model, f"{r.get(model).label} vs {r.get(r.reference).label}, "
-                                     f"{METRICS['task_success_non_ambiguity'].label}", cmp,
-                        decision="no decision (secondary)" if cmp else "not run"))
+        cmp = compare_runs(results / a, results / b, metric) if a and b else None
+        rows.append(Row(family, model, f"{r.get(model).label} vs {r.get(r.reference).label}, {METRICS[metric].label}",
+                        cmp, decision="no decision (secondary)" if cmp else "not run"))
     return rows
 
 
-def sensitivity_markdown(rows: list[Row]) -> str:
+def sensitivity_markdown(rows: list[Row], note: str = "") -> str:
     lines = ["| Test | n | Δ (pp) | 95% CI (pp) | NF (pp) | Within −{m:.0f} pp margin? |".format(
         m=100 * prereg("statistics.ni_margin")), "|---|---|---|---|---|---|"]
     for row in rows:
@@ -361,8 +371,8 @@ def sensitivity_markdown(rows: list[Row]) -> str:
         lines.append(f"| {row.family} · {row.test} | {c.n_pairs} | {_pp(c.delta)} | {ci} | {100 * c.noise_floor:.1f} "
                      f"| {within} |")
     return "\n".join(lines) + (
-        "\n\nSecondary analysis S8: H1 repeated without the ambiguity slice. Descriptive only: no Holm correction "
-        "and no decision; the confirmatory H1 decisions above stand as graded (strict grading, all cases).\n")
+        f"\n\n{note} Descriptive only: no Holm correction and no decision; the confirmatory H1 decisions stand as "
+        "graded (strict grading, all cases).\n")
 
 
 def _pp(x: float | None) -> str:
@@ -402,12 +412,16 @@ def write_confirmatory(results: Path = RESULTS, out: Path = OUT) -> Path | None:
         [{"family": r.family, "model": r.model, "test": r.test, "p_holm": r.p_holm, "decision": r.decision,
           "note": r.note, "comparison": r.comparison.to_dict() if r.comparison else None} for r in rows],
         indent=2) + "\n")
-    sens = sensitivity_h1(results)
-    if any(row.comparison for row in sens):
-        (out / "sensitivity-h1.md").write_text(sensitivity_markdown(sens))
-        (out / "sensitivity-h1.json").write_text(json.dumps(
-            [{"family": r.family, "model": r.model, "test": r.test,
-              "comparison": r.comparison.to_dict() if r.comparison else None} for r in sens], indent=2) + "\n")
+    sections, records = [], []
+    for fam, metric, note in SENSITIVITY:
+        sens = sensitivity_h1(results, metric, fam)
+        sections.append(f"## {fam}\n\n" + sensitivity_markdown(sens, f"Secondary analysis {fam}: {note}"))
+        records += [{"family": r.family, "model": r.model, "test": r.test,
+                     "comparison": r.comparison.to_dict() if r.comparison else None} for r in sens]
+    if any(rec["comparison"] for rec in records):
+        (out / "sensitivity-h1.md").write_text("Secondary H1 analyses, held-out test split (no decisions).\n\n"
+                                               + "\n".join(sections))
+        (out / "sensitivity-h1.json").write_text(json.dumps(records, indent=2) + "\n")
     return path
 
 

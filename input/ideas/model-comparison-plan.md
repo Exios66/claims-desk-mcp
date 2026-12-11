@@ -185,6 +185,12 @@ still run and reported, but a result other than "supported" is labelled ceiling-
 - **S8.** (Added by D3, before the pilot.) H1 again without the ambiguity slice: each candidate against Haiku 5.5 on
   `task_success` over the 92 test cases outside that slice. Δ, CI and noise floor only: no Holm and no decision. The
   confirmatory H1 decisions use strict grading on all 102 cases. Written to `docs/figures/sensitivity-h1.md`.
+- **S9.** (Added by D4, after the dev pilot, before any test data.) H1 again with ANSWER keys matched by a fixed
+  alias rule (`lenient_values` in `evals/grade.py`): a key ending in `_<key>` or starting with `<key>_` counts as
+  the key (`claim_count` for `count`, `expiry_date` for `date`), and the money keys (`deductible`, `limit`,
+  `amount`, `payable_amount`) stand for one another. The value must still match, the right key with a wrong value
+  is not rescued, flags are never aliased, and a missing ANSWER line still fails. Δ, CI and noise floor only: no
+  Holm and no decision. The rule was written from the dev failures, so S9 is labelled dev-informed.
 
 Following mailroom-dojo's denominator rule, rates whose denominator the run itself sets get no paired test, only a
 CI. These are calls per task, validation failures per call, and refusal precision and recall.
@@ -371,9 +377,11 @@ tag (Task 8).
       - All 41 baseline failures read. No harness or grader bug found. 40 of 41 are ANSWER-line failures (missing,
         misplaced, or another key); 1 is a workflow mistake. Three dev cases are flagged for Task 3.
 
-### Task 6: One round of description tuning (≈ $0.73, cap $1)
+### Task 6: One round of description tuning (≈ $0.73, cap $1) — skipped (D4)
 **Files:** `src/claims_mcp/tools/*.py` (descriptions only), `ci/tool_schemas.json`, `results/*-dev-tuning/`
 
+- Skipped by the user's decision, 2026-12-11 (D4): at most 2 of the 41 pilot failures point at the descriptions,
+  so a revision had little to fix. The descriptions stay as they are; nothing was spent.
 - [ ] From the pilot's dev failures only, revise the **full** descriptions once. The one-line descriptions and all
       schemas stay unchanged.
 - [ ] Run current and revised descriptions on dev, 3 runs, for Qwen3.7-Flash and Haiku 5.5.
@@ -408,7 +416,7 @@ tag (Task 8).
 
 - [ ] `python -m evals.report`; recompute one test by hand with `python -m evals.compare` and match it
 - [ ] Record all 9 decisions (H1: 3, H2: 2, H3: 2, H4: 2) exactly as the rules give them
-- [ ] Report S8 (`docs/figures/sensitivity-h1.md`) next to H1, labelled secondary
+- [ ] Report S8 and S9 (`docs/figures/sensitivity-h1.md`) next to H1, labelled secondary
 
 ### Task 11: Write up
 **Files:** `docs/case-study.qmd`
@@ -465,6 +473,8 @@ The project is complete when:
   Haiku 5.5 on H2 (task success 99.0%), Haiku 5.5 on H4 (tool-using task success 98.7%), Qwen3.7-Flash on H3 (first
   tool right 98.7%). Those three superiority tests are ceiling-limited; `evals.compare.ceiling_flags` marks them from
   `results/experiments-dev.json`. No code change.
+- **C9, description tuning:** not applied. Task 6 was skipped by the user's decision (D4); the descriptions are
+  unchanged.
 - **C1, C3, C4, C6, C8 (dev pilot, 2026-12-11):** measured, none triggered (`results/pilot-calibration.md`). C1
   projects the test phase at $1.83, under the $4 cap.
 
@@ -564,3 +574,16 @@ This repo has no research-project scaffold, so the log lives here.
      - C1's drop order is Nemotron, then Luna;
      - caps: total $7 (was $20), pilot $1.25 (was $4), tuning $1 (was $1.5), test $4 (was $12), from measured
        costs. The projected spend is ≈ $3.4 including the $0.12 already spent.
+- **D4 (2026-12-11, the user's decisions after the dev pilot; before the freeze and any test data).** From
+  `results/pilot-calibration.md`:
+  1. **Task 6 skipped.** At most 2 of the 41 failing baseline episodes point at the tool descriptions; 40 are about
+     the ANSWER line. One round of tuning had little to fix and was unlikely to meet the admission rule. The full
+     descriptions stay as they are, and the $1 tuning cap is unspent.
+  2. **S9 added.** With strict grading, most dev failures were a right value under another key (e.g. `claim_count`
+     for `count`). S9 repeats H1 with a fixed alias rule so the write-up can show how much of each gap is key
+     naming. It is secondary, with no decision. It is written after seeing dev failures, and labelled that way.
+     The confirmatory H1 decisions are unchanged.
+  - Code: `lenient_values`, `task_success_lenient` in `evals/grade.py`; `SENSITIVITY` in `evals/compare.py`.
+    The ten pilot runs were re-graded to add the field; their strict grades are unchanged.
+  - On dev, lenient vs strict task success: Haiku 100.0 vs 99.0%, Luna 99.0 vs 95.9%, Qwen 86.7 vs 86.7%,
+    Nemotron 84.7 vs 76.5%.

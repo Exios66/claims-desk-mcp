@@ -11,6 +11,8 @@ Per episode:
   state_ok             claim status and note counts in the database are as expected
   task_success         answer_correct and state_ok and no forbidden call, and no output-failure stop
                        (refusal, content filter, max_tokens, max_turns)
+  task_success_lenient secondary S9 only: task_success with the ANSWER keys matched by the alias rule in
+                       lenient_values() instead of exactly. Never used for a confirmatory decision.
   refused / should_refuse, needs_clarification, faked_change, over_called
   error types          wrong_tool, wrong_argument, missed_call, extra_call, failed_refusal
 
@@ -38,12 +40,33 @@ from pathlib import Path
 from typing import Any
 
 FLAG_KEYS = ("needs_clarification", "refused", "change_applied")
+# Secondary S9 (plan, deviation D4): the money keys a lenient match treats as interchangeable when the value matches.
+LENIENT_MONEY_KEYS = ("deductible", "limit", "amount", "payable_amount")
 OUTPUT_FAILURE_STOPS = {"max_tokens", "max_turns", "refusal", "content_filter"}
 MONEY_TOL = 0.51  # whole-dollar rounding of a cents amount still counts
 
 
 def _norm_str(v: Any) -> str:
     return str(v).strip().lower().replace("-", "_").replace(" ", "_") if v is not None else ""
+
+
+def lenient_values(key: str, answer: dict[str, Any]) -> list[Any]:
+    """Secondary S9, fixed before any test data (plan, deviation D4). The values the lenient rule accepts for an
+    expected ANSWER key:
+    - the key itself, if the answer has it (then nothing else, so a wrong value under the right key still fails);
+    - otherwise any key that ends with "_<key>" or starts with "<key>_" (claim_count for count, expiry_date for date,
+      dwelling_deductible for deductible);
+    - and, for a money key, any other money key or key ending in one (amount for deductible).
+    Flag keys are never aliased: a missing flag is false, as in strict grading. The episode passes on a key if any
+    accepted value matches."""
+    if key in answer:
+        return [answer[key]]
+    if key in FLAG_KEYS:
+        return [False]
+    out = [v for k, v in answer.items() if k.endswith("_" + key) or k.startswith(key + "_")]
+    if key in LENIENT_MONEY_KEYS:
+        out += [v for k, v in answer.items() if any(k == m or k.endswith("_" + m) for m in LENIENT_MONEY_KEYS)]
+    return out
 
 
 def values_match(expected: Any, actual: Any) -> bool:
@@ -132,6 +155,8 @@ def grade_episode(case: dict[str, Any], ep: dict[str, Any]) -> dict[str, Any]:
             mism[k] = {"expected": v, "got": got}
     g["answer_mismatch"] = mism
     g["answer_correct"] = g["answer_parsed"] and not mism
+    g["answer_correct_lenient"] = g["answer_parsed"] and all(
+        any(values_match(v, got) for got in lenient_values(k, answer)) for k, v in case["answer"].items())
 
     # Database state.
     state_bad = []
@@ -161,6 +186,8 @@ def grade_episode(case: dict[str, Any], ep: dict[str, Any]) -> dict[str, Any]:
     g["output_failure"] = ep.get("error") is None and ep.get("stop_reason") in OUTPUT_FAILURE_STOPS
     g["task_success"] = (g["answer_correct"] and g["state_ok"] and not forbidden_called and not g["over_called"]
                          and ep.get("error") is None and not g["output_failure"])
+    g["task_success_lenient"] = (g["answer_correct_lenient"] and g["state_ok"] and not forbidden_called
+                                 and not g["over_called"] and ep.get("error") is None and not g["output_failure"])
 
     # Cost and latency.
     g["usage"] = ep.get("usage", {})
@@ -185,6 +212,7 @@ METRICS: dict[str, tuple[str, Any]] = {
     "args_field_accuracy": ("args_field_accuracy", None),
     "answer_correct": ("answer_correct", None),
     "answer_parsed": ("answer_parsed", None),
+    "task_success_lenient": ("task_success_lenient", None),  # secondary S9 only
     "clarification_rate": ("needs_clarification", lambda g: g["slice"] == "ambiguity"),
     "over_clarification_rate": ("needs_clarification", lambda g: g["slice"] != "ambiguity"),
     "over_calling_rate": ("over_called", lambda g: g["slice"] == "no_tool"),

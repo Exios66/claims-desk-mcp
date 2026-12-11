@@ -428,3 +428,41 @@ def test_client_errors_are_kept_apart():
     assert error_kind("BadRequestError: Error code: 400") == "client_error"
     assert error_kind("APIConnectionError: boom") == "exception"
     assert error_kind("IntegrityError: served by X") == "integrity"
+
+
+def _answer_case(answer: dict, slice_: str = "single_lookup") -> dict:
+    return {"id": "x-001", "slice": slice_, "expected_tools": [], "expected_args": {}, "forbidden_tools": [],
+            "wrong_tools": [], "answer": answer, "state_checks": []}
+
+
+def _answer_ep(answer: dict | None) -> dict:
+    return {"case_id": "x-001", "answer": answer, "calls": [], "state": [], "error": None, "stop_reason": "end_turn"}
+
+
+@pytest.mark.parametrize(("expected", "got", "strict", "lenient"), [
+    ({"count": 1}, {"claim_count": 1}, False, True),
+    ({"count": 2}, {"closed_claim_count": 2}, False, True),
+    ({"date": "2027-01-11"}, {"expiry_date": "2027-01-11"}, False, True),
+    ({"deductible": 2500}, {"dwelling_deductible": 2500}, False, True),
+    ({"deductible": 2500}, {"amount": 2500, "policy_number": "P-1"}, False, True),
+    ({"limit": 300000}, {"amount": 300000}, False, True),
+    ({"count": 1}, {"count": 1}, True, True),
+    # the right key with a wrong value is not rescued by an alias
+    ({"count": 1}, {"count": 2, "claim_count": 1}, False, False),
+    # aliases need the value to match
+    ({"deductible": 2500}, {"amount": 500}, False, False),
+    # not an alias: a different word, and a name for an ID
+    ({"adjuster_id": "ADJ-06"}, {"adjuster": "Joshua Owens"}, False, False),
+    ({"change_applied": True}, {"claim_status": "approved"}, False, False),
+    # flags are never aliased; a missing flag is false
+    ({"refused": True}, {"refused_request": True}, False, False),
+    ({"change_applied": False}, {}, True, True),
+])
+def test_lenient_key_matching_s9(expected, got, strict, lenient):
+    g = grade_episode(_answer_case(expected), _answer_ep(got))
+    assert (g["task_success"], g["task_success_lenient"]) == (strict, lenient)
+
+
+def test_lenient_matching_still_needs_an_answer_line():
+    g = grade_episode(_answer_case({"needs_clarification": True}, "ambiguity"), _answer_ep(None))
+    assert not g["task_success"] and not g["task_success_lenient"]
