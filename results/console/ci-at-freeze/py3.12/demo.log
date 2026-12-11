@@ -1,0 +1,24 @@
+Step 1 (adjuster ADJ-05): is the hail claim on Dana Ortiz's policy covered, and what's left after the deductible?
+  search_policyholders: Dana Ortiz (H-00001), policies P-10001, P-10002
+  list_claims P-10001: [["CLM-2026-900001", "hail", "under_review"]]
+  list_claims P-10002: []
+  check_coverage: covered=True (R-H-HAIL), deductible $1,000, payable $13,850.00
+Step 2 (same adjuster): close the claim
+  update_claim_status listed for adjuster: false
+  calling it anyway: Permission denied: update_claim_status requires the supervisor role, and this session is signed in as adjuster. Nothing was changed. Ask a supervisor to do this.
+Step 3 (supervisor SUP-01): approve it, with the confirmation round trip
+  confirmation shown to the person: Change claim CLM-2026-900001 (hail, policy P-10001) from under_review to approved? |  | Reason: Roof inspection confirms hail damage. |  | Requested by SUP-01 (supervisor).
+  result: Applied: claim CLM-2026-900001 moved from under_review to approved.
+  audit before/after: {"before": "under_review", "after": "approved"}
+
+Audit summary:
+7 calls from 2 caller(s); statuses: denied 1, input_required 1, ok 5
+denials by role: {'adjuster': 1}; writes: 1 {'update_claim_status': 1}
+
+tool                      calls  errors   p50 ms   p95 ms
+check_coverage                1    0.0%      1.1      1.1
+list_claims                   2    0.0%      2.7      2.7
+search_policyholders          1    0.0%      7.2      7.2
+update_claim_status           3    0.0%      0.9      7.7
+
+rehearsal passed

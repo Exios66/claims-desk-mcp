@@ -1,0 +1,36 @@
+claims-desk-mcp CI  run=20261211T150448Z  source=commit  stages='lint schemas test cases demo data oauth'  python='3.11 3.12 3.13'
+commit 9756452
+python 3.11 (/usr/bin/python3.11)
+note: uncommitted changes are NOT tested (source=commit). Use --source worktree to include them.
+  checkout pass     0s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.11/checkout.log
+  setup    pass    24s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.11/setup.log
+  lint     pass     0s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.11/lint.log
+  schemas  pass     2s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.11/schemas.log
+  test     pass    16s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.11/test.log
+  cases    pass    11s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.11/cases.log
+  demo     pass     2s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.11/demo.log
+  data     pass     7s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.11/data.log
+  oauth    skip     1s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.11/oauth.log
+python 3.12 (/usr/bin/python3.12)
+note: uncommitted changes are NOT tested (source=commit). Use --source worktree to include them.
+  checkout pass     0s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.12/checkout.log
+  setup    pass    20s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.12/setup.log
+  lint     pass     0s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.12/lint.log
+  schemas  pass     1s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.12/schemas.log
+  test     pass    17s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.12/test.log
+  cases    pass    11s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.12/cases.log
+  demo     pass     1s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.12/demo.log
+  data     pass     8s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.12/data.log
+  oauth    skip     1s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.12/oauth.log
+python 3.13 (/usr/local/bin/python3.13)
+note: uncommitted changes are NOT tested (source=commit). Use --source worktree to include them.
+  checkout pass     1s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.13/checkout.log
+  setup    pass    17s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.13/setup.log
+  lint     pass     0s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.13/lint.log
+  schemas  pass     2s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.13/schemas.log
+  test     pass    16s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.13/test.log
+  cases    pass    11s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.13/cases.log
+  demo     pass     1s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.13/demo.log
+  data     pass     7s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.13/data.log
+  oauth    skip     2s  /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z/py3.13/oauth.log
+all jobs passed   (reports: /home/user/claims-desk-mcp/.ci/reports/20261211T150448Z)

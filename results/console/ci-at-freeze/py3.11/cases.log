@@ -1,0 +1,4 @@
+Tool 'update_claim_status' failed: 'Error executing tool update_claim_status: Cannot move claim CLM-2026-001760 from under_review to paid. From under_review it can move to: approved, denied, open.'
+Tool 'update_claim_status' failed: 'Error executing tool update_claim_status: Cannot move claim CLM-2026-001792 from open to paid. From open it can move to: under_review, denied, closed.'
+200/200 cases verified against live tool output
+cases regenerate identically
