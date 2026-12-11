@@ -246,7 +246,7 @@ def _pairs_chart(pairs: list[tuple[Run, Run]], metric_fn, labels: tuple[str, str
                   handletextpad=0.3, columnspacing=1.2, borderaxespad=0.2)
         fig.tight_layout()
         finish(fig, [ax], stem, theme)
-    rows = [f"| Model | {labels[0]} | {labels[1]} | Change |", "|---|---|---|---|"]
+    rows = [f"| Model | {labels[0]} | {labels[1]} | {labels[1]} − {labels[0]} |", "|---|---|---|---|"]
     for a, b in pairs:
         (ma, la, ha), (mb, lb, hb) = metric_fn(a), metric_fn(b)
         rows.append(f"| {run_label(a)} | {100 * ma:.1f}% ({100 * la:.1f}–{100 * ha:.1f}) | "

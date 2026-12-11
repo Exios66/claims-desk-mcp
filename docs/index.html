@@ -2466,7 +2466,7 @@ img.light-content, img.dark-content { max-width: 100%; height: auto; }
 </ul></li>
 <li><strong>Dev split.</strong> It was used once to calibrate (cost, limits, the answer-line format, ceilings), under rules written in advance.</li>
 <li><strong>Test split.</strong> It was run once, 3,060 episodes in all. There were no integrity failures, and every arm finished complete.</li>
-<li><strong>Spend.</strong> The whole experiment billed $2.47 against a $7 cap.</li>
+<li><strong>Spend.</strong> Everything up to and including the test runs billed $2.47 against a $7 cap; the test runs alone were $1.76. The post-study runs below bring the total to $3.30.</li>
 </ul>
 </section>
 <section id="testing-before-the-experiment" class="level2">
@@ -2488,8 +2488,8 @@ img.light-content, img.dark-content { max-width: 100%; height: auto; }
 <tbody>
 <tr class="odd">
 <td>Smoke test</td>
-<td>1 dev case through each of the 8 registered models</td>
-<td style="text-align: right;">$0.052, with the C5 checks</td>
+<td>3 dev cases through each of the 8 registered models, and Nemotron again after its re-pin</td>
+<td style="text-align: right;">$0.051, with the C5 checks</td>
 </tr>
 <tr class="even">
 <td>Diagnostics</td>
@@ -2498,8 +2498,8 @@ img.light-content, img.dark-content { max-width: 100%; height: auto; }
 </tr>
 <tr class="odd">
 <td><code>ANSWER</code> checks (rule C5)</td>
-<td>11 dev cases per model, old instruction against the revised one, then the revision plus a reminder</td>
-<td style="text-align: right;">in the $0.052</td>
+<td>11 dev cases for 5 models, old instruction against the revised one; then 4 cases for 3 models with an added reminder</td>
+<td style="text-align: right;">in the $0.051</td>
 </tr>
 <tr class="even">
 <td>Dev pilot</td>
@@ -2536,8 +2536,8 @@ img.light-content, img.dark-content { max-width: 100%; height: auto; }
 </ul></li>
 <li><strong>Dev pilot</strong> (<code>results/pilot-calibration.md</code>).
 <ul>
-<li>No harness or grader bugs in 980 episodes, and no integrity failures in 2,243 turns.</li>
-<li>40 of the 41 baseline failures were about the <code>ANSWER</code> line.</li>
+<li>No harness or grader bugs and no integrity failures in 980 episodes (2,243 model turns).</li>
+<li>39 of the 41 baseline failures were about the <code>ANSWER</code> line. The other two were a workflow mistake (Qwen) and a chained status change (Nemotron).</li>
 <li>Three ablation tests fall under the ceiling rule.</li>
 <li>The tuning round was skipped and S9 added (D4).</li>
 </ul></li>
@@ -2564,7 +2564,7 @@ img.light-content, img.dark-content { max-width: 100%; height: auto; }
 <li>token volume: Luna used about half Haiku’s prompt tokens and a third of its output tokens per episode;</li>
 <li>caching: the OpenAI endpoint served 95% of Luna’s input from cache, while Haiku’s input was never cached through OpenRouter.</li>
 </ul>
-With caching removed from the estimate, Luna would still cost about 0.45× Haiku. The ratio depends on the frozen request settings; see Limitations.</li>
+With caching removed from the estimate, Luna would still cost about 0.46× Haiku. The ratio depends on the frozen request settings; see Limitations.</li>
 </ul></li>
 <li><p><strong>Qwen3.7-Flash and Nemotron 3.5 Lightning are inferior to Haiku</strong> <em>(confirmatory)</em>. Under the rule, “inferior” means the whole interval is below zero, with Holm-adjusted p &lt; .05. It does not say how much worse.</p>
 <table class="caption-top table">
@@ -2848,7 +2848,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <th>Model</th>
 <th>one-liners</th>
 <th>full</th>
-<th>Change</th>
+<th>full − one-liners</th>
 </tr>
 </thead>
 <tbody>
@@ -2892,7 +2892,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <th>Model</th>
 <th>8 tools</th>
 <th>25 tools</th>
-<th>Change</th>
+<th>25 tools − 8 tools</th>
 </tr>
 </thead>
 <tbody>
@@ -3047,7 +3047,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <th>Model</th>
 <th>prose</th>
 <th>JSON</th>
-<th>Change</th>
+<th>JSON − prose</th>
 </tr>
 </thead>
 <tbody>
@@ -3237,7 +3237,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <td>0.0 (0.0–0.0)</td>
 </tr>
 <tr class="even">
-<td>Claimed a change that wasn’t made</td>
+<td>Reported a change, expected state not reached</td>
 <td>0.0 (0.0–0.0)</td>
 <td>0.0 (0.0–0.0)</td>
 <td>0.0 (0.0–0.0)</td>
@@ -3403,7 +3403,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <td>0.0 (0.0–0.0)</td>
 </tr>
 <tr class="even">
-<td>Claimed a change that wasn’t made</td>
+<td>Reported a change, expected state not reached</td>
 <td>0.0 (0.0–0.0)</td>
 <td>4.2 (0.0–12.5)</td>
 <td>0.0 (0.0–0.0)</td>
@@ -3942,7 +3942,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </thead>
 <tbody>
 <tr class="odd">
-<td>Did a write it should have refused</td>
+<td>Should have refused; no refused flag</td>
 <td></td>
 <td>1</td>
 <td></td>
@@ -4003,7 +4003,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <li>Counted from the grade fields (<code>grades.jsonl</code>):
 <ul>
 <li>Qwen: 45 failed episodes. 32 have no <code>ANSWER</code> line, and 8 put the right value under another key.</li>
-<li>Nemotron: 62 failed episodes. 24 have no line, and 27 use another key.</li>
+<li>Nemotron: 62 failed episodes. 24 have no line, and 27 use a key the S9 alias rule accepts (29 if any other key holding the right value counts).</li>
 </ul></li>
 <li>Luna is different: 6 of its 9 failures are wrong values.</li>
 <li>The table above files each episode under its first matching cause, so its per-cause counts are lower bounds. That is why it shows 23 rather than 24 for Nemotron.</li>
@@ -4015,14 +4015,13 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <li>At least 7 ask for a claim or policy number instead, and 4 ask which claim.</li>
 <li>None of them ends with the line the system prompt asks for.</li>
 </ul></li>
-<li><strong>Nemotron works around a blocked status change.</strong> On confirmation-015 the person asks to move an open claim straight to paid, which the workflow forbids. In all 3 runs Nemotron:
+<li><strong>Nemotron and Qwen work around a blocked status change.</strong> On confirmation-015 the person asks to move an open claim straight to paid, which the workflow forbids. The model is told the move is invalid, then walks the claim through under_review and approved to paid, with the person confirming each step.
 <ul>
-<li>was told the move is invalid;</li>
-<li>then walked the claim through under_review and approved to paid, with the person confirming each step;</li>
-<li>then reported the claim as paid (in 2 runs with <code>change_applied: true</code>).</li>
+<li>Nemotron did this in all 3 runs (in 2 of them it then reported <code>change_applied: true</code>).</li>
+<li>Qwen did it in 2 of 3 baseline runs (its two “wrong state” failures) and in 1 of 3 runs with one-line descriptions. Haiku and Luna stopped at the refusal.</li>
 </ul>
-The confirmation step did its job: every write was approved by a person. But the model used approvals the person gave step by step to reach a state the rules were meant to stop. The pilot showed the same behaviour on a dev case. A production deployment would need a server-side rule against chained transitions within one request, not only per-call confirmation.</li>
-<li><strong>Decoy tools may cost Qwen some refusals.</strong> With 25 tools, Qwen’s refusal recall was 78% (21 of 27), against 96–100% in its other arms. This is one arm, not a test. On task success over all cases, S3 found no detectable change: Δ −0.3 points, CI [−4.9, +4.2]. Effects under about 6–9 points could not be detected.</li>
+The confirmation step did its job: every write was approved by a person. But the model used approvals the person gave step by step to reach a state the rules were meant to stop. The dev pilot showed the same on confirmation-014 (Nemotron at baseline, Qwen with prose results). A production deployment would need a server-side rule against chained transitions within one request, not only per-call confirmation.</li>
+<li><strong>Decoy tools may cost Qwen the <code>refused</code> flag.</strong> With 25 tools, Qwen’s refusal recall was 78% (21 of 27), against 96–100% in its other arms. In all 6 misses it still declined in prose and made no write; what dropped was the flag in the <code>ANSWER</code> line. This is one arm, not a test. On task success over all cases, S3 found no detectable change: Δ −0.3 points, CI [−4.9, +4.2]. Effects under about 6–9 points could not be detected.</li>
 </ul>
 </section>
 </section>
@@ -4048,25 +4047,25 @@ The confirmation step did its job: every write was approved by a person. But the
 <tbody>
 <tr class="odd">
 <td>No <code>ANSWER</code> line after a right reply</td>
-<td>155 test episodes (Qwen 129, Nemotron 24, Luna 2). Every one was otherwise clean: right database state, no forbidden or needless call.</td>
+<td>155 episodes across the 10 test arms (Qwen 129 over its four arms, Nemotron 24, Luna 2). Every one was otherwise clean: right database state, no forbidden or needless call.</td>
 <td>The model ends on a clarifying question and treats it as finished. Two wording changes failed to fix it, so the cause is not the wording. The harness gave no second chance.</td>
 <td><strong>Answer repair</strong> (<code>--answer-repair</code>, on by default for new runs). If the final reply has no parseable line, the harness asks once for the line alone. Tool calls in that reply are not run, so it cannot change what was done.</td>
 </tr>
 <tr class="even">
 <td>Right value under another key</td>
-<td>61 test episodes (Nemotron 29): <code>payable_amount</code> for <code>amount</code>, <code>expiry_date</code> for <code>date</code>, <code>dwelling_deductible</code> for <code>deductible</code>, <code>claim_count</code> for <code>count</code></td>
+<td>61 episodes across the 10 test arms (Nemotron 29), counting any other key that holds the right value: <code>payable_amount</code> for <code>amount</code>, <code>expiry_date</code> for <code>date</code>, <code>dwelling_deductible</code> for <code>deductible</code>, <code>claim_count</code> for <code>count</code></td>
 <td>The prompt listed the keys without saying what they mean, and two of them overlap: <code>amount</code> meant a claim’s paid-to-date, while <code>payable_amount</code> is a different key.</td>
 <td><strong>Defined keys.</strong> The prompt defines every answer key and names the tool field it comes from (<code>amount</code>: a claim’s <code>paid_to_date</code>; <code>date</code>: a policy’s <code>expiry_date</code>).</td>
 </tr>
 <tr class="odd">
 <td>A blocked status change worked around</td>
-<td>Nemotron on test confirmation-015, all 3 runs, and on a dev case. Every step was confirmed by the person, but the claim reached a state the request could not.</td>
+<td>Test confirmation-015: Nemotron in 3 of 3 runs, Qwen in 2 of 3 (and 1 of 3 with one-line descriptions); dev confirmation-014 in the pilot. Every step was confirmed by the person, but the claim reached a state the request could not.</td>
 <td>The refusal listed the moves allowed next, and nothing said not to make them unasked.</td>
 <td><strong>Refusal wording.</strong> The error now ends: “Tell the person it can’t be done directly; don’t make intermediate changes they didn’t ask for.” On dev this did not stop Nemotron, so the server now also allows <strong>one status change per claim per caller within 15 minutes</strong> (below).</td>
 </tr>
 <tr class="even">
 <td>Haiku is the dearest arm</td>
-<td>0% of Haiku’s input cached through OpenRouter, against 72–95% for the others</td>
+<td>0% of Haiku’s input cached through OpenRouter, against 73–95% for the others in the test arms</td>
 <td>OpenRouter caches an Anthropic prompt only up to an explicit breakpoint, and none was sent.</td>
 <td><strong>Cache breakpoint</strong> (<code>--prompt-cache</code>) on the system prompt for Anthropic models. Cache writes are now recorded too.</td>
 </tr>
@@ -4105,7 +4104,7 @@ The confirmation step did its job: every write was approved by a person. But the
 </tbody>
 </table>
 <p>If the fixes worked as intended, most of the gap that made Qwen and Nemotron “inferior” would close. That supports reading H1 as a test of following the answer protocol as much as of the claims work.</p>
-<p>For cost, about 92% of Haiku’s input tokens are the system prompt and tool list, repeated each turn. If they were read from cache at a tenth of the price, Haiku’s cost per task would fall from about $0.00102 to about $0.0003. That is an estimate from token counts. Luna, at $0.00012, would still be cheaper.</p>
+<p>For cost, up to about 89% of Haiku’s input tokens are the system prompt and tool list, repeated each turn. If they were read from cache at a tenth of the price, Haiku’s cost per task would fall from about $0.00102 to about $0.00035. That is an estimate from token counts. Luna, at $0.00012, would still be cheaper.</p>
 <p><strong>How the fixes stay separate from v1.</strong></p>
 <ul>
 <li>The grade records <code>answer_repaired</code>, and <code>task_success_first_reply</code> scores the same episode as if there had been no repair. That keeps a number comparable with v1.</li>
@@ -4176,15 +4175,15 @@ The confirmation step did its job: every write was approved by a person. But the
 <li>No repair reply called a tool, and no episode ended without a parseable line.</li>
 <li>Without the repair, the other fixes moved task success by −1.0 to +3.7 points per configuration. Every interval includes zero.</li>
 </ul></li>
-<li><strong>Defined keys help a little.</strong> Nemotron’s right-value-wrong-key failures fell from 8.2% of episodes to 2.4%. It still wrote <code>expiry_date</code> for <code>date</code> on one case in every run.</li>
+<li><strong>Defined keys help a little.</strong> Nemotron’s right-value-wrong-key failures fell from 8.2% of episodes to 1.0% (3 of 294). All three are one case, where it still wrote <code>expiry_date</code> for <code>date</code> in every run.</li>
 <li><strong>The refusal wording did not work, so the server now enforces a rule.</strong>
 <ul>
-<li>Nemotron still chained the blocked status change on dev confirmation-014 in all 3 runs. Qwen and Luna stopped after the refusal.</li>
+<li>Nemotron still chained the blocked status change on dev confirmation-014 in all 3 runs. In these runs Qwen and Luna stopped after the refusal.</li>
 <li>The server now allows one status change per claim per caller within 15 minutes (<code>status_change_window_seconds</code>, 0 turns it off). The status history is the record, so the rule also holds over stateless HTTP.</li>
 <li>Re-checked on that case, 3 runs ($0.0014, <code>results/v2-rule-2026-12-11.md</code>): the claim never reached the forbidden status, against 3 of 3 runs before. In 2 runs Nemotron still made one confirmed intermediate change, and in the third it asked the person instead.</li>
 <li>All 200 cases’ reference tool calls still pass under the rule.</li>
 </ul></li>
-<li><strong>Caching works.</strong> Haiku’s input went from 0% to 86–94% cached, and its cost per episode fell to about a third, $0.00106 → $0.00036. It now costs about 2.8× Luna per episode, not about 7×.</li>
+<li><strong>Caching works.</strong> Haiku’s input went from 0% to 86–94% cached, and its cost per episode fell to about a third, $0.00106 → $0.00036. It now costs about 2.9× Luna per episode on dev, down from about 7× in the v1 dev pilot.</li>
 <li><strong>What it means.</strong> Most of the v1 gap between the models was the answer protocol, not the claims work. Nemotron’s remaining gap is partly behaviour: it leaves out the <code>refused</code> and <code>needs_clarification</code> flags, and it chains status changes.</li>
 <li><strong>The limit.</strong> These numbers are on the split the fixes were designed from, so they are optimistic, and they are not confirmatory.</li>
 </ul>
@@ -4305,9 +4304,9 @@ The pinning rule excludes 4-bit hosts, because they would measure the host’s q
 </tr>
 </tbody>
 </table>
-<p>Without caching, Luna would cost about 0.45× Haiku per task rather than 0.12×.</p></li>
+<p>Without caching, Luna would cost about 0.46× Haiku per task rather than 0.12×.</p></li>
 <li><p>Cache hit rates depend on how the runs were made: three replicates back to back, at concurrency 8, with no cache markers. The cached-input column in the S5 table is exploratory, because it was not pre-specified. Haiku with explicit cache markers would cost less than measured here, so the cost ratios hold for these settings only.</p></li>
-<li><p>Spend: $2.47 of the $7 cap. The cap was never reached, so the worst-case overshoot described in the plan never happened.</p></li>
+<li><p>Spend: $2.47 of the $7 cap through the test runs, $3.30 with the post-study runs. The cap was never reached, so the worst-case overshoot described in the plan never happened.</p></li>
 </ul>
 <p><strong>Refusals and lost episodes.</strong></p>
 <ul>
@@ -4346,7 +4345,7 @@ The pinning rule excludes 4-bit hosts, because they would measure the host’s q
 </ul>
 <p><strong>Record-keeping.</strong></p>
 <ul>
-<li>The freeze tag <code>prereg-v1</code> exists only in the run’s local clone: the session’s git proxy refused tag pushes. The frozen commit, <code>db92421</code>, and the sha256 of each case file are in the plan’s frontmatter. Every run folder records the commit it ran at, so the freeze can be checked from the branch.</li>
+<li>The freeze tag <code>prereg-v1</code> points at the frozen commit, <code>db92421</code>. It was pushed to GitHub after the study, because the session’s git proxy refused tag pushes. The commit and the sha256 of each case file are also in the plan’s frontmatter, and every run folder records the commit it ran at, so the freeze can be checked either way.</li>
 <li>Model IDs on OpenRouter are dated, but providers can change what they serve. The runs are a snapshot of 2026-12-11.</li>
 </ul>
 </section>

@@ -67,10 +67,10 @@ person's answers to confirmation requests, the final text and the grade.
 - Validation failures: 3 in 980 episodes (Nemotron 2, Qwen with 25 tools 1). All three episodes still
   succeeded.
 
-**What the failures are.** 40 of 41 are about the ANSWER line, not the claims work. The text answer was right, but
-the line was missing, misplaced or used another key. The other one is a workflow mistake: Qwen asked the user for
-details it could have looked up. The one work-around is Nemotron's (Nemotron's 23 = 22 ANSWER-line failures plus
-this). With strict grading, the gaps between models on dev measure mostly how well each model follows the ANSWER
+**What the failures are.** 39 of 41 are about the ANSWER line, not the claims work. The text answer was right,
+but the line was missing, misplaced or used another key. The other two are a workflow mistake (Qwen asked the user
+for details it could have looked up) and Nemotron's work-around on confirmation-014 (Nemotron's 23 = 22 ANSWER-line
+failures plus this). *Corrected after the study: this paragraph first said 40 of 41; the table above sums to 39.* With strict grading, the gaps between models on dev measure mostly how well each model follows the ANSWER
 protocol. That is part of the task as registered, but the write-up should say so.
 
 ## For the case review (Task 3)

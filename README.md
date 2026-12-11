@@ -9,7 +9,7 @@ All data is synthetic. No real people, policies or claims; no SSNs, street addre
 numbers are stored masked.
 
 **Case study:** [exios66.github.io/claims-desk-mcp](https://exios66.github.io/claims-desk-mcp/). It covers the
-pre-registered comparison of four models on a 102-case held-out split (3,060 episodes, $2.47), the pilot and
+pre-registered comparison of four models on a 102-case held-out split (3,060 episodes; $2.47 billed with the pilot and checks before it), the pilot and
 diagnostic testing before it, and the fixes made after it. The registered results were produced at the
 [`prereg-v1`](https://github.com/Exios66/claims-desk-mcp/tree/prereg-v1) tag.
 
