@@ -8,12 +8,13 @@ author: mixed
 methodology: quantitative
 design: "docs/eval.md, evals/experiments.py, docs/case-study.qmd; statistics and record-keeping ported from mailroom-dojo (see Deviations Log D0, D1)"
 freeze:
-  git_tag: null          # set in Task 8 (prereg-v1)
-  git_commit: null
-  test_cases_sha256: null
-  dev_cases_sha256: null
-  prereg_yaml_sha256: null
-  models_yaml_sha256: null
+  git_tag: prereg-v1
+  git_commit: db9242123faa8f2d8f681acd626b053290f3c2e9
+  test_cases_sha256: acb0a240720da79ecbbd9c550e3341fc0c4dcdb3724b6de25dbe2c43e24acdd2
+  dev_cases_sha256: 3322dd68c3a7f8c8f06b83510e05cd00a837445d6776f16b1f5704cab96d3af4
+  prereg_yaml_sha256: 438ab4214dc89b25243d0bfb20e062a278f226e036f81960ed39d96c7fe203cd
+  models_yaml_sha256: 35c65df53acbfd879421bedbb4124ed7ebada9c7025f3f62855aa63938efb5dc
+  note: "tag made locally; this session's git proxy refuses tag pushes, so the commit above is the reference"
 ---
 
 # Claims-desk tool-use eval: research plan
@@ -405,8 +406,10 @@ tag (Task 8).
 ### Task 8: Freeze
 **Files:** this file's frontmatter, `evals/prereg.yaml`, `evals/models.yaml`; git tag `prereg-v1`
 
-- [ ] Commit; `git tag prereg-v1`; push the branch and the tag
-- [ ] Fill in the `freeze:` frontmatter (tag, commit, the two case-file sha256s, the two YAML sha256s), then commit.
+- [x] Commit; `git tag prereg-v1`; push the branch and the tag
+      - 2026-12-11: tagged at db92421 and the branch pushed. The tag push is refused by this session's git proxy
+        (only the working branch may be pushed), so the tag is local; the frontmatter's commit is the reference.
+- [x] Fill in the `freeze:` frontmatter (tag, commit, the two case-file sha256s, the two YAML sha256s), then commit.
       Changes after the tag may touch only that frontmatter.
 
 ### Task 9: Test runs (≈ $1.94, cap $4)
