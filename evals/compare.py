@@ -69,7 +69,8 @@ METRICS: dict[str, Metric] = {m.name: m for m in [
 # Secondary H1 analyses: no Holm, no decision. S8 by deviation D3, S9 by deviation D4, both before any test data.
 SENSITIVITY = [
     ("S8", "task_success_non_ambiguity",
-     "H1 repeated without the ambiguity slice, whose dev cases had a generator flaw."),
+     "H1 repeated without the ambiguity slice, to show how much that slice moves H1 (its dev cases had a generator "
+     "flaw, corrected by D5 before any test data)."),
     ("S9", "task_success_lenient", "H1 repeated with ANSWER keys matched by a fixed alias rule (claim_count for count, "
                                    "expiry_date for date, amount for deductible, ...), written after the dev pilot."),
 ]
@@ -359,7 +360,7 @@ def sensitivity_h1(results: Path = RESULTS, metric: str = "task_success_non_ambi
 
 
 def sensitivity_markdown(rows: list[Row], note: str = "") -> str:
-    lines = ["| Test | n | Δ (pp) | 95% CI (pp) | NF (pp) | Within −{m:.0f} pp margin? |".format(
+    lines = ["| Test | n | Δ (pp) | 95% CI (pp) | NF (pp) | CI lower bound above −{m:.0f} pp? |".format(
         m=100 * prereg("statistics.ni_margin")), "|---|---|---|---|---|---|"]
     for row in rows:
         c = row.comparison

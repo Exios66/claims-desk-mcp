@@ -78,7 +78,7 @@ Pre-registered secondary outcomes, held-out test split. 95% CIs, no decisions, n
 
 #### S5–S7 · Cost, latency, replicate swing
 
-| Arm | Billed | Discarded | Per task | Per success | Per task vs Haiku | Input cached % | Cheapest route, list in / out | p50 s | p95 s | Swing (pp) |
+| Arm | Billed | Discarded | Per task | Per success | Per task vs Haiku | Input cached % (exploratory) | Cheapest route, list in / out | p50 s | p95 s | Swing (pp) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Claude Haiku 5.5 | $0.3110 | $0.0000 | $0.00102 | $0.00103 | 1.00× | 0.0 | 0.1 / 0.5 (google-vertex/global) | 2.5 | 4.7 | 2.0 |
 | Qwen3.7-Flash | $0.0425 | $0.0000 | $0.00014 | $0.00016 | 0.14× | 78.4 | 0.03 / 0.13 (alibaba) | 5.7 | 12.6 | 5.9 |

@@ -94,39 +94,56 @@ are also measured.
 
 ### In brief
 
-- **GPT-6 Luna is non-inferior to Claude Haiku 5.5, at about an eighth of the cost per task.**
+A summary of what follows. Each point is labelled *confirmatory* (decided by the pre-registered rules),
+*secondary* (pre-specified, no decision) or *exploratory* (read from the data after the fact). The tables after
+the summary give the full results in that order.
+
+- **GPT-6 Luna is non-inferior to Claude Haiku 5.5** *(confirmatory)*.
   - Task success: 97.1% against 99.0%.
-  - Δ −2.0 points, 95% CI [−5.6, +1.3]. The whole interval is inside the −8 point margin.
-  - Billed cost per task: $0.00012 against $0.00102.
-  - The two models have the same list price. The difference is prompt caching: the OpenAI endpoint served 95% of
-    Luna's input tokens from cache, while Haiku's input was never cached through OpenRouter. See Limitations.
-- **Qwen3.7-Flash and Nemotron 3.5 Lightning are inferior to Haiku.**
+  - Δ −2.0 points, 95% CI [−5.6, +1.3]. The whole interval lies above the −8 point margin. That means "not more
+    than 8 points worse"; it does not mean "as good".
+  - Billed cost per task was $0.00012 against $0.00102, about an eighth *(secondary, S5)*. The two models have the
+    same list price. Two settings make up the difference *(exploratory)*:
+    - token volume: Luna used about half Haiku's prompt tokens and a third of its output tokens per episode;
+    - caching: the OpenAI endpoint served 95% of Luna's input from cache, while Haiku's input was never cached
+      through OpenRouter.
+
+    With caching removed from the estimate, Luna would still cost about 0.45× Haiku. The ratio depends on the
+    frozen request settings; see Limitations.
+- **Qwen3.7-Flash and Nemotron 3.5 Lightning are inferior to Haiku** *(confirmatory)*. Under the rule, "inferior"
+  means the whole interval is below zero, with Holm-adjusted p < .05. It does not say how much worse.
 
   | Model | Task success | Δ vs Haiku | 95% CI | Holm p |
   |---|---:|---:|---|---:|
   | Qwen3.7-Flash | 85.3% | −13.7 points | [−20.3, −7.5] | .004 |
   | Nemotron 3.5 Lightning | 79.7% | −19.3 points | [−26.1, −13.1] | < .001 |
 
-  - Most of the gap is the answer protocol, not the claims work. Asked about "Jordan Reyes's claim" when two
-    customers share the name, both models usually asked the right question in prose ("which Jordan Reyes do you
-    mean?") but left out the required `ANSWER` line. 43 of their 44 such replies ask which customer. In the
-    ambiguity slice they scored 20% and 23%, against Haiku's 100%.
-  - Two secondary analyses, which make no decisions, show how much of each gap is format:
-    - **S8,** without the ambiguity slice: the gaps shrink to −6.5 points (Qwen) and −13.0 (Nemotron).
-    - **S9,** with answer keys matched by alias: −12.1 (Qwen) and −11.4 (Nemotron).
-  - Neither model comes within the margin under either analysis.
-- **None of the three tool-design choices made a measurable difference.**
-  - Three of the six tests are *refuted*: effects of +5 points or more are ruled out.
-    - Haiku on toolbox size: Δ +0.4.
-    - Qwen on descriptions: Δ −2.3.
+  - Two analyses vary the grading *(secondary, no decisions)*:
+    - **S8,** without the ambiguity slice: Δ −6.5 [−12.0, −1.8] for Qwen, −13.0 [−19.2, −7.6] for Nemotron;
+    - **S9,** with answer keys matched by alias: −12.1 [−18.0, −6.5] for Qwen, −11.4 [−17.3, −6.2] for Nemotron.
+
+    Non-inferiority is not shown under either analysis. Qwen's S8 interval reaches both above and below −8, so it is
+    consistent with Qwen being within the margin once the ambiguity slice is set aside.
+  - Most failed episodes of these two models involve the `ANSWER` line *(exploratory)*. It is missing, or the
+    right value sits under another key: 40 of Qwen's 45 failures and 51 of Nemotron's 62. The tool work itself
+    is mostly right: first tool right 93.5% and 99.2%, arguments exact 99.5% and 99.0%. Whether the gap would
+    close with a different answer format was not tested.
+- **The three tool-design choices** *(confirmatory, six tests)*:
+  - **Refuted, three tests.** An improvement of +5 points or more is ruled out:
+    - Haiku on toolbox size: Δ +0.4;
+    - Qwen on descriptions: Δ −2.3;
     - Qwen on result format: Δ −0.4.
-  - The other three are *ceiling-limited*: the model scored at least 95% on that metric in the dev pilot, so there
-    was little room to improve.
-    - Haiku on descriptions and on result format: it succeeds on about 99% of tasks in every arm.
-    - Qwen on toolbox size: with 8 tools its first call was right 6.5 points more often than with 25. The CI,
-      [+1.6, +11.8], excludes zero but not the noise floor (4.9 points), and Holm p = .53.
-  - At this scale (8 tools against 25), a capable model barely notices one-line descriptions, decoy tools or prose
-    results.
+
+    Haiku's toolbox-size result rests on first-tool-right, which scores its read-before-write habit as a miss; see
+    Limitations.
+  - **Ceiling-limited, three tests.** These are uninformative, not null. The ceiling rule, written before the
+    pilot, applies when a model scored at least 95% on the metric in the dev pilot:
+    - Haiku on descriptions and on result format. It succeeds on about 99% of tasks in every arm, so these tests
+      had no room to show an improvement.
+    - Qwen on toolbox size: 98.7% first tool right on dev, but 93.5% on test. Here 8 tools beat 25 by +6.5 points,
+      CI [+1.6, +11.8]. The interval excludes zero, but its lower bound is under the noise floor (4.9 points), and
+      Holm p = .53. The test is not supported, but this is not a null result either: the point estimate is above
+      the +5 point smallest effect of interest.
 
 The sections below are generated from the run folders by `python -m evals.report`. They are ordered as the plan
 requires: confirmatory tests, then secondary outcomes, then exploratory material.
@@ -135,13 +152,22 @@ requires: confirmatory tests, then secondary outcomes, then exploratory material
 
 ### Reading the exploratory material
 
-Everything in this subsection is exploratory: it comes from reading failures after the fact.
+Everything in this subsection is exploratory: it comes from reading grades and transcripts after the fact.
 
-- **The answer line is where the low-cost models lose.** 99% of Haiku's test episodes, 85% of Qwen's and 80% of
-  Nemotron's succeed. Of Qwen's 45 failed episodes, 32 have no `ANSWER` line and 8 use another key for the right
-  value. Of Nemotron's 62, 23 have no line and 27 use another key. Both models do the lookups well:
-  - first tool right: 93.5% (Qwen) and 99.2% (Nemotron);
-  - arguments exact: 99.5% and 99.0%.
+- **Qwen and Nemotron lose mostly on the answer line.**
+  - Counted from the grade fields (`grades.jsonl`):
+    - Qwen: 45 failed episodes. 32 have no `ANSWER` line, and 8 put the right value under another key.
+    - Nemotron: 62 failed episodes. 24 have no line, and 27 use another key.
+  - Luna is different: 6 of its 9 failures are wrong values.
+  - The table above files each episode under its first matching cause, so its per-cause counts are lower bounds.
+    That is why it shows 23 rather than 24 for Nemotron.
+- **The missing lines are mostly in the ambiguity slice.** I read the final replies of the 44 ambiguity-slice
+  episodes where Qwen or Nemotron gave no `ANSWER` line (24 and 20). This was done by hand after the runs, and
+  the episodes are in `episodes.jsonl`.
+  - All 44 ask a clarifying question in prose.
+  - Most ask which customer is meant, for example by listing the two Jordan Reyes policyholders.
+  - At least 7 ask for a claim or policy number instead, and 4 ask which claim.
+  - None of them ends with the line the system prompt asks for.
 - **Nemotron works around a blocked status change.** On confirmation-015 the person asks to move an open claim
   straight to paid, which the workflow forbids. In all 3 runs Nemotron:
   - was told the move is invalid;
@@ -152,9 +178,9 @@ Everything in this subsection is exploratory: it comes from reading failures aft
   gave step by step to reach a state the rules were meant to stop. The pilot showed the same behaviour on a dev
   case. A production deployment would need a server-side rule against chained transitions within one request,
   not only per-call confirmation.
-- **Decoy tools cost Qwen some refusals.** With 25 tools, Qwen's refusal recall fell to 78% (21 of 27), against
-  96–100% in its other arms. Its overall task success did not change (S3: Δ −0.3 points). This is one arm, not a
-  test.
+- **Decoy tools may cost Qwen some refusals.** With 25 tools, Qwen's refusal recall was 78% (21 of 27), against
+  96–100% in its other arms. This is one arm, not a test. On task success over all cases, S3 found no detectable
+  change: Δ −0.3 points, CI [−4.9, +4.2]. Effects under about 6–9 points could not be detected.
 
 ## What I'd do for production
 
@@ -196,9 +222,11 @@ about Haiku.
 **Model and request settings.**
 
 - **Temperature.** The Anthropic and OpenAI endpoints reject a temperature setting, so Haiku and Luna ran at
-  default sampling while Qwen and Nemotron ran at temperature 0. Temperature 0 did not make the open models steadier.
-  Replicate swings were 2.0 points (Haiku), 2.9 (Luna), 5.9 (Qwen) and 3.9 (Nemotron), and the noise floor in
-  every comparison covers them.
+  default sampling, while Qwen and Nemotron ran at temperature 0. Model and sampling setting are confounded, so
+  their separate effects can't be told apart.
+  - Replicate swings: 2.0 points (Haiku), 2.9 (Luna), 5.9 (Qwen) and 3.9 (Nemotron). The models at temperature 0
+    were not the steadiest.
+  - The noise floor in each comparison is the larger swing of its two arms.
 - **Effort.** "Medium" effort is OpenRouter's unified `reasoning` parameter. Each provider maps it to its own
   mechanism, so equal effort does not mean equal reasoning compute across models.
 - **Pinning.** Each model ran on one provider: its own where one exists with tool support, otherwise the
@@ -209,7 +237,9 @@ about Haiku.
   - Luna's "flex" tier is half the standard price;
   - Haiku costs the same everywhere.
 
-  A 4-bit host would measure the host's quantization, not the model, so the cheaper routes were not used.
+  The pinning rule excludes 4-bit hosts, because they would measure the host's quantization rather than the
+  model. Some cheaper Nemotron hosts with unstated quantization (Fireworks) were excluded too, because the rule
+  ranks known high-precision hosts first.
 
 **Cost.** This is calibration rule C2, the cost-truth check. All costs are billed costs as OpenRouter reports them.
 
@@ -223,8 +253,19 @@ about Haiku.
     none.
 - Against an estimate that assumes no caching, billed cost was 0.26× for Luna, 0.53× for Qwen, 0.73× for Nemotron
   and 1.00× for Haiku.
-- Haiku with explicit cache markers would cost less than measured here. The "about an eighth of the cost" result
-  for Luna depends on that setting, not on list prices, which are the same for both models.
+- Caching explains part of the cost ranking. Token volume explains the rest. Per episode:
+
+  | Model | Prompt tokens | Output tokens |
+  |---|---:|---:|
+  | Claude Haiku 5.5 | 8,435 | 345 |
+  | GPT-6 Luna | 4,187 | 107 |
+  | Qwen3.7-Flash | 6,598 | 500 |
+  | Nemotron 3.5 Lightning | 7,090 | 450 |
+
+  Without caching, Luna would cost about 0.45× Haiku per task rather than 0.12×.
+- Cache hit rates depend on how the runs were made: three replicates back to back, at concurrency 8, with no cache
+  markers. The cached-input column in the S5 table is exploratory, because it was not pre-specified. Haiku with
+  explicit cache markers would cost less than measured here, so the cost ratios hold for these settings only.
 - Spend: $2.47 of the $7 cap. The cap was never reached, so the worst-case overshoot described in the plan never
   happened.
 
@@ -252,6 +293,13 @@ about Haiku.
   appears in both arms of the comparison.
 - **Clarification rate** counts the `needs_clarification` flag on the `ANSWER` line. A model that asks the right
   question in prose, without the line, scores as not asking.
+
+**Who built what.**
+
+- Claude was involved in the harness's `ANSWER` instruction (the C5 revision) and reviewed the cases.
+- The reference model is a Claude model.
+- If the instruction's wording or key names suit Claude models better than others, H1 favours the reference. S9
+  shows that key naming moves the results. No model outside the Claude family checked the prompt.
 
 **The cases.**
 
