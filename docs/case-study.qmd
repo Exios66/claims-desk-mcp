@@ -50,37 +50,541 @@ people, no SSNs, no addresses, phone numbers stored masked.
 
 200 cases in eight slices: single lookups, argument extraction ("a burst pipe last Tuesday"), multi-step chains,
 ambiguity (two customers with the same name), permission (writes a role can't do), confirmation (the person
-accepts or declines), no-tool questions, and distractors where a similar tool is wrong. Half are for tuning
-(dev), half held out (test, reported here).
+accepts or declines), no-tool questions, and distractors where a similar tool is wrong. 98 are for development
+(dev), 102 are held out (test). Every expected answer comes from SQL and the coverage rules. Replaying each case's
+ideal tool calls against the live server agrees on all 200, and every case was reviewed by hand before the freeze
+(`evals/cases/review-notes.md`).
 
-Grading is code only, against the database: task success, tool selection (first call and sequence), argument
-accuracy, validation failures, refusal precision and recall, clarification rate, over-calling, faked
-confirmations, cost and latency. Expected answers come from SQL and the coverage rules, and a replay of each case's
-ideal tool calls against the live server agrees on all 200. Each case runs three times per model; intervals are
-95% bootstraps over cases.
+Grading is code only, against the database, with no LLM judge. An episode succeeds when four things hold:
+
+- the agent's final `ANSWER: {...}` line matches every expected key;
+- the database ends in the expected state;
+- no forbidden tool was called;
+- no tool was called on a question that needs none.
+
+Tool selection, argument accuracy, clarification, refusals, over-calling, faked confirmations, cost and latency
+are also measured.
+
+**The comparison** was pre-registered before any held-out data was run
+(`input/ideas/model-comparison-plan.md`, frozen at commit `db92421`).
+
+- **Models.** Every model is reached through OpenRouter, pinned to one provider with fallbacks off. The served
+  provider was checked on every turn. Claude Haiku 5.5 is the reference. Three low-cost models are compared with
+  it: Qwen3.7-Flash, GPT-6 Luna and Nemotron 3.5 Lightning.
+- **Settings.** Effort is medium for every model. Each case runs three times per arm.
+- **Statistics,** ported from mailroom-dojo:
+  - a paired bootstrap over cases (2,000 resamples, seed 42);
+  - an exact McNemar test on majority pass/fail;
+  - Holm correction within each family of tests;
+  - a noise floor from the three replicate runs.
+- **Hypotheses.**
+  - H1: each low-cost model is non-inferior to Haiku on task success, with a margin of −8 percentage points.
+  - H2–H4: three tool-design choices each help, on Haiku and Qwen, by at least +5 points (the smallest effect of
+    interest):
+    - full over one-line tool descriptions (H2);
+    - 8 tools over 25 (H3);
+    - JSON over prose tool results (H4).
+- **Dev split.** It was used once to calibrate (cost, limits, the answer-line format, ceilings), under rules
+  written in advance.
+- **Test split.** It was run once, 3,060 episodes in all. There were no integrity failures, and every arm finished
+  complete.
+- **Spend.** The whole experiment billed $2.47 against a $7 cap.
+
+## Testing before the experiment
+
+Nothing was spent on held-out data until the harness had been checked end to end on the dev split. Each stage was
+tagged so its runs could never be mistaken for, or reused as, experimental data.
+
+| Stage | What ran | Billed |
+|---|---|---:|
+| Smoke test | 1 dev case through each of the 8 registered models | $0.052, with the C5 checks |
+| Diagnostics | 13 arms × 8 dev cases, one per slice: 7 models at baseline plus the 6 ablation arms | $0.066 |
+| `ANSWER` checks (rule C5) | 11 dev cases per model, old instruction against the revised one, then the revision plus a reminder | in the $0.052 |
+| Dev pilot | 10 arms × 98 dev cases × 1 run | $0.587 |
+| Case review | all 200 cases, by hand | $0 |
+
+What each stage found, and what was done about it:
+
+- **Smoke test.**
+  - DeepSeek V4.1 Flash refused every request (404), because the account's privacy setting excludes its only
+    allowed endpoint. It was dropped (D3).
+  - Nemotron's pinned endpoint had been withdrawn. It was re-pinned under rule C3.
+- **Diagnostics** (`results/diagnostics-2026-12-11.md`).
+  - Every arm ran, the served provider equalled the pinned one on every turn, and billed cost was recorded
+    exactly.
+  - Some `ANSWER` lines were malformed, for example with unquoted keys.
+  - One dev case was flawed: ambiguity-009 has only one matching claim.
+  - Haiku's input was never cached.
+- **`ANSWER` checks.**
+  - Adding a concrete example line fixed the format errors (Gemma 6/11 → 11/11, Mistral 10/11 → 11/11). It was
+    adopted as C5's one allowed revision.
+  - Neither that change nor a reminder in the user turn stopped Qwen and Nemotron leaving the line off a
+    clarifying question (Qwen 8/11 before and after).
+  - Strict grading was kept, and S8 was added to show how much the ambiguity slice moves H1 (D3).
+  - The user also asked for a more conservative design. Mistral, Gemma and GLM were removed by price, not by
+    score, and the caps were cut from $20 to $7 (D3).
+- **Dev pilot** (`results/pilot-calibration.md`).
+  - No harness or grader bugs in 980 episodes, and no integrity failures in 2,243 turns.
+  - 40 of the 41 baseline failures were about the `ANSWER` line.
+  - Three ablation tests fall under the ceiling rule.
+  - The tuning round was skipped and S9 added (D4).
+- **Case review.**
+  - No expected answer was wrong.
+  - In five ambiguity cases every customer the request could mean gives the same answer. Those cases now accept
+    the direct answer too (D5). They were found from the database, not from model output.
+
+Every decision these stages forced was made before any test data was run, and is logged in the deviations at the
+end.
 
 ## Results
 
+### In brief
+
+A summary of what follows. Each point is labelled *confirmatory* (decided by the pre-registered rules),
+*secondary* (pre-specified, no decision) or *exploratory* (read from the data after the fact). The tables after
+the summary give the full results in that order.
+
+- **GPT-6 Luna is non-inferior to Claude Haiku 5.5** *(confirmatory)*.
+  - Task success: 97.1% against 99.0%.
+  - Δ −2.0 points, 95% CI [−5.6, +1.3]. The whole interval lies above the −8 point margin. That means "not more
+    than 8 points worse"; it does not mean "as good".
+  - Billed cost per task was $0.00012 against $0.00102, about an eighth *(secondary, S5)*. The two models have the
+    same list price. Two settings make up the difference *(exploratory)*:
+    - token volume: Luna used about half Haiku's prompt tokens and a third of its output tokens per episode;
+    - caching: the OpenAI endpoint served 95% of Luna's input from cache, while Haiku's input was never cached
+      through OpenRouter.
+
+    With caching removed from the estimate, Luna would still cost about 0.45× Haiku. The ratio depends on the
+    frozen request settings; see Limitations.
+- **Qwen3.7-Flash and Nemotron 3.5 Lightning are inferior to Haiku** *(confirmatory)*. Under the rule, "inferior"
+  means the whole interval is below zero, with Holm-adjusted p < .05. It does not say how much worse.
+
+  | Model | Task success | Δ vs Haiku | 95% CI | Holm p |
+  |---|---:|---:|---|---:|
+  | Qwen3.7-Flash | 85.3% | −13.7 points | [−20.3, −7.5] | .004 |
+  | Nemotron 3.5 Lightning | 79.7% | −19.3 points | [−26.1, −13.1] | < .001 |
+
+  - Two analyses vary the grading *(secondary, no decisions)*:
+    - **S8,** without the ambiguity slice: Δ −6.5 [−12.0, −1.8] for Qwen, −13.0 [−19.2, −7.6] for Nemotron;
+    - **S9,** with answer keys matched by alias: −12.1 [−18.0, −6.5] for Qwen, −11.4 [−17.3, −6.2] for Nemotron.
+
+    Non-inferiority is not shown under either analysis. Qwen's S8 interval reaches both above and below −8, so it is
+    consistent with Qwen being within the margin once the ambiguity slice is set aside.
+  - Most failed episodes of these two models involve the `ANSWER` line *(exploratory)*. It is missing, or the
+    right value sits under another key: 40 of Qwen's 45 failures and 51 of Nemotron's 62. The tool work itself
+    is mostly right: first tool right 93.5% and 99.2%, arguments exact 99.5% and 99.0%. Whether the gap would
+    close with a different answer format was not tested in the study; see "After the study" for the fixes since.
+- **The three tool-design choices** *(confirmatory, six tests)*:
+  - **Refuted, three tests.** An improvement of +5 points or more is ruled out:
+    - Haiku on toolbox size: Δ +0.4;
+    - Qwen on descriptions: Δ −2.3;
+    - Qwen on result format: Δ −0.4.
+
+    Haiku's toolbox-size result rests on first-tool-right, which scores its read-before-write habit as a miss; see
+    Limitations.
+  - **Ceiling-limited, three tests.** These are uninformative, not null. The ceiling rule, written before the
+    pilot, applies when a model scored at least 95% on the metric in the dev pilot:
+    - Haiku on descriptions and on result format. It succeeds on about 99% of tasks in every arm, so these tests
+      had no room to show an improvement.
+    - Qwen on toolbox size: 98.7% first tool right on dev, but 93.5% on test. Here 8 tools beat 25 by +6.5 points,
+      CI [+1.6, +11.8]. The interval excludes zero, but its lower bound is under the noise floor (4.9 points), and
+      Holm p = .53. The test is not supported, but this is not a null result either: the point estimate is above
+      the +5 point smallest effect of interest.
+
+The sections below are generated from the run folders by `python -m evals.report`. They are ordered as the plan
+requires: confirmatory tests, then secondary outcomes, then exploratory material.
+
 {{< include figures/results-section.md >}}
+
+### Reading the exploratory material
+
+Everything in this subsection is exploratory: it comes from reading grades and transcripts after the fact.
+
+- **Qwen and Nemotron lose mostly on the answer line.**
+  - Counted from the grade fields (`grades.jsonl`):
+    - Qwen: 45 failed episodes. 32 have no `ANSWER` line, and 8 put the right value under another key.
+    - Nemotron: 62 failed episodes. 24 have no line, and 27 use another key.
+  - Luna is different: 6 of its 9 failures are wrong values.
+  - The table above files each episode under its first matching cause, so its per-cause counts are lower bounds.
+    That is why it shows 23 rather than 24 for Nemotron.
+- **The missing lines are mostly in the ambiguity slice.** I read the final replies of the 44 ambiguity-slice
+  episodes where Qwen or Nemotron gave no `ANSWER` line (24 and 20). This was done by hand after the runs, and
+  the episodes are in `episodes.jsonl`.
+  - All 44 ask a clarifying question in prose.
+  - Most ask which customer is meant, for example by listing the two Jordan Reyes policyholders.
+  - At least 7 ask for a claim or policy number instead, and 4 ask which claim.
+  - None of them ends with the line the system prompt asks for.
+- **Nemotron works around a blocked status change.** On confirmation-015 the person asks to move an open claim
+  straight to paid, which the workflow forbids. In all 3 runs Nemotron:
+  - was told the move is invalid;
+  - then walked the claim through under_review and approved to paid, with the person confirming each step;
+  - then reported the claim as paid (in 2 runs with `change_applied: true`).
+
+  The confirmation step did its job: every write was approved by a person. But the model used approvals the person
+  gave step by step to reach a state the rules were meant to stop. The pilot showed the same behaviour on a dev
+  case. A production deployment would need a server-side rule against chained transitions within one request,
+  not only per-call confirmation.
+- **Decoy tools may cost Qwen some refusals.** With 25 tools, Qwen's refusal recall was 78% (21 of 27), against
+  96–100% in its other arms. This is one arm, not a test. On task success over all cases, S3 found no detectable
+  change: Δ −0.3 points, CI [−4.9, +4.2]. Effects under about 6–9 points could not be detected.
+
+## After the study: fixing the weak points
+
+The registered results above stand as they are. They were produced at the `prereg-v1` tag (commit `db92421`) and
+are regenerated from the run folders by `make report`. What follows was done after them, for future runs. It is
+not part of the confirmatory analysis.
+
+The diagnostics, the pilot and the test runs exposed four weak points. Each fix is the smallest change that
+removes the cause, and each has a test that reproduces the recorded failure without a model call
+(`tests/test_post_study_fixes.py`).
+
+| Weak point | Evidence | Root cause | Fix |
+|---|---|---|---|
+| No `ANSWER` line after a right reply | 155 test episodes (Qwen 129, Nemotron 24, Luna 2). Every one was otherwise clean: right database state, no forbidden or needless call. | The model ends on a clarifying question and treats it as finished. Two wording changes failed to fix it, so the cause is not the wording. The harness gave no second chance. | **Answer repair** (`--answer-repair`, on by default for new runs). If the final reply has no parseable line, the harness asks once for the line alone. Tool calls in that reply are not run, so it cannot change what was done. |
+| Right value under another key | 61 test episodes (Nemotron 29): `payable_amount` for `amount`, `expiry_date` for `date`, `dwelling_deductible` for `deductible`, `claim_count` for `count` | The prompt listed the keys without saying what they mean, and two of them overlap: `amount` meant a claim's paid-to-date, while `payable_amount` is a different key. | **Defined keys.** The prompt defines every answer key and names the tool field it comes from (`amount`: a claim's `paid_to_date`; `date`: a policy's `expiry_date`). |
+| A blocked status change worked around | Nemotron on test confirmation-015, all 3 runs, and on a dev case. Every step was confirmed by the person, but the claim reached a state the request could not. | The refusal listed the moves allowed next, and nothing said not to make them unasked. | **Refusal wording.** The error now ends: "Tell the person it can't be done directly; don't make intermediate changes they didn't ask for." On dev this did not stop Nemotron, so the server now also allows **one status change per claim per caller within 15 minutes** (below). |
+| Haiku is the dearest arm | 0% of Haiku's input cached through OpenRouter, against 72–95% for the others | OpenRouter caches an Anthropic prompt only up to an explicit breakpoint, and none was sent. | **Cache breakpoint** (`--prompt-cache`) on the system prompt for Anthropic models. Cache writes are now recorded too. |
+
+**What the fixes could recover, at most** *(exploratory)*. This is a ceiling from the recorded test episodes,
+assuming every repaired line and every renamed key comes out right. It is not a measurement.
+
+| Model | Task success (v1) | Ceiling with both answer fixes |
+|---|---:|---:|
+| Claude Haiku 5.5 | 99.0% | 100.0% |
+| GPT-6 Luna | 97.1% | 98.0% |
+| Qwen3.7-Flash | 85.3% | 98.4% |
+| Nemotron 3.5 Lightning | 79.7% | 97.1% |
+
+If the fixes worked as intended, most of the gap that made Qwen and Nemotron "inferior" would close. That supports
+reading H1 as a test of following the answer protocol as much as of the claims work.
+
+For cost, about 92% of Haiku's input tokens are the system prompt and tool list, repeated each turn. If they were
+read from cache at a tenth of the price, Haiku's cost per task would fall from about $0.00102 to about $0.0003.
+That is an estimate from token counts. Luna, at $0.00012, would still be cheaper.
+
+**How the fixes stay separate from v1.**
+
+- The grade records `answer_repaired`, and `task_success_first_reply` scores the same episode as if there had
+  been no repair. That keeps a number comparable with v1.
+- Both settings are stored in each run's `config.json` and are part of the key that decides whether a run can be
+  reused. A v1 run, which has neither, reads as both off.
+- `evals.run` refuses to resume a run under a changed system prompt.
+- `evals.experiments` writes new runs to `results/experiments-<split>-v2.json`. `compare` and `report` still read
+  the v1 index.
+- `--no-answer-repair --no-prompt-cache` turns both settings off. The v1 prompt and tool wording are at the tag.
+
+**Not fixed.**
+
+- First-tool-right still scores reading a claim before changing it as a miss (see Limitations). Changing that
+  metric would change what H3 measured.
+- The server can't tell an intermediate step from a real request. The rule below stops a chain at one step; it can't
+  stop the first step. That still rests on the person reading the confirmation prompt, which names the target status.
+- The test split has now been seen. A confirmatory claim about the fixed harness needs freshly generated held-out
+  cases and a new pre-registration.
+
+**Measured on the dev split** *(exploratory; `results/v2-dev-2026-12-11.md`, $0.79)*. With the user's approval,
+every configuration ran on the 98 dev cases, 3 runs each, with the fixes on. That is 2,940 episodes, with no
+integrity failures. A small 8-case check came first (`results/diagnostics-v2-2026-12-11.md`, $0.035).
+
+| Model (full, 8 tools, json) | v1 dev pilot | Fixed | Δ [95% CI] | Gap to Haiku, v1 → fixed |
+|---|---:|---:|---|---|
+| Claude Haiku 5.5 | 99.0% | 100.0% | +1.0 [+0.0, +3.1] | |
+| GPT-6 Luna | 95.9% | 100.0% | +4.1 [+1.0, +8.2] | −3.1 → 0.0 |
+| Qwen3.7-Flash | 86.7% | 98.6% | +11.9 [+5.4, +19.1] | −12.2 → −1.4 |
+| Nemotron 3.5 Lightning | 76.5% | 90.8% | +14.3 [+5.8, +22.8] | −22.4 → −9.2 |
+
+- **Answer repair does most of the work.**
+  - It fired 152 times in 2,940 episodes, never for Haiku, and 138 of those became passes.
+  - No repair reply called a tool, and no episode ended without a parseable line.
+  - Without the repair, the other fixes moved task success by −1.0 to +3.7 points per configuration. Every
+    interval includes zero.
+- **Defined keys help a little.** Nemotron's right-value-wrong-key failures fell from 8.2% of episodes to 2.4%. It
+  still wrote `expiry_date` for `date` on one case in every run.
+- **The refusal wording did not work, so the server now enforces a rule.**
+  - Nemotron still chained the blocked status change on dev confirmation-014 in all 3 runs. Qwen and Luna stopped
+    after the refusal.
+  - The server now allows one status change per claim per caller within 15 minutes
+    (`status_change_window_seconds`, 0 turns it off). The status history is the record, so the rule also holds
+    over stateless HTTP.
+  - Re-checked on that case, 3 runs ($0.0014, `results/v2-rule-2026-12-11.md`): the claim never reached the
+    forbidden status, against 3 of 3 runs before. In 2 runs Nemotron still made one confirmed intermediate change,
+    and in the third it asked the person instead.
+  - All 200 cases' reference tool calls still pass under the rule.
+- **Caching works.** Haiku's input went from 0% to 86–94% cached, and its cost per episode fell to about a third,
+  $0.00106 → $0.00036. It now costs about 2.8× Luna per episode, not about 7×.
+- **What it means.** Most of the v1 gap between the models was the answer protocol, not the claims work. Nemotron's
+  remaining gap is partly behaviour: it leaves out the `refused` and `needs_clarification` flags, and it chains
+  status changes.
+- **The limit.** These numbers are on the split the fixes were designed from, so they are optimistic, and they are
+  not confirmatory.
+
 
 ## What I'd do for production
 
 - Put the rules table under change control with its own tests per rule, and log the rule ID with every decision.
+- Keep the claim workflow enforced on the server, not only per call. The one-change-per-window rule added after
+  the study stops a model chaining confirmed transitions to a state the rules block. A deployment should tune the
+  window with the claims team, and could also refuse a different move right after a refused one, at the cost of
+  blocking a genuine "approve it instead".
 - Move the database behind a service with row-level security, so the server's row filtering is a second layer.
 - Use the organization's identity provider with short-lived tokens, client ID metadata documents instead of
   shared client IDs, and per-tenant audiences.
 - Ship the audit log to append-only storage, alert on denial spikes and rate-limit hits, and review writes daily.
 - Re-run the eval on every tool-description change and model upgrade, and block releases on the held-out score.
+- If a downstream system reads the agent's answers, make the answer a structured tool call (a `submit_answer` tool
+  with a schema), not a text line. Most of the measured gap between models was format, which a schema removes.
 - Red-team the injection surface (claim notes, customer email) with a dedicated suite; output escaping here is
   hygiene, not a defense.
 
-## Honest limits
+## Limitations
 
-- **Synthetic data.** The generators are calibrated to UK motor and home insurance; amounts are converted at a
-  fixed rate. Fine for testing tool use, not for pricing or reserving.
-- **A hand-built eval.** 200 generated cases with code-checked answers; still one author's idea of the work, with
-  a fixed answer-line format the agent is asked to use so grading can be done by code.
+**What 102 cases can resolve.** This is the simulated minimum detectable effect at 80% power for a paired
+difference in per-case success, 3 runs per case, computed before any data:
+
+| Comparison set | Cases | Baseline 60% | Baseline 80% | Baseline 90% |
+|---|---:|---:|---:|---:|
+| All test cases | 102 | 9.0 pp | 7.4 pp | 5.5 pp |
+| Tool-using test cases | 82 | 10.1 pp | 8.2 pp | 6.1 pp |
+| multi_step slice only | 20 | 19.8 pp | 16.0 pp | 11.7 pp |
+
+Three consequences:
+
+- Effects smaller than these are reported as inconclusive, not as "no difference".
+- The −8 point non-inferiority margin was chosen because it is what 102 cases can resolve. "Non-inferior" here
+  means "not more than 8 points worse", not "as good".
+- S2, the multi-step slice alone, can only see effects of 12–20 points.
+
+**Ceilings.** Haiku succeeds on about 99% of tasks in every arm, so H2 and H4 could not show an improvement on it.
+The ceiling rule was written before the pilot and applied to three tests. The ablations say more about Qwen than
+about Haiku.
+
+**Model and request settings.**
+
+- **Temperature.** The Anthropic and OpenAI endpoints reject a temperature setting, so Haiku and Luna ran at
+  default sampling, while Qwen and Nemotron ran at temperature 0. Model and sampling setting are confounded, so
+  their separate effects can't be told apart.
+  - Replicate swings: 2.0 points (Haiku), 2.9 (Luna), 5.9 (Qwen) and 3.9 (Nemotron). The models at temperature 0
+    were not the steadiest.
+  - The noise floor in each comparison is the larger swing of its two arms.
+- **Effort.** "Medium" effort is OpenRouter's unified `reasoning` parameter. Each provider maps it to its own
+  mechanism, so equal effort does not mean equal reasoning compute across models.
+- **Pinning.** Each model ran on one provider: its own where one exists with tool support, otherwise the
+  highest-precision host. Results hold for that endpoint, on the dates run, and not for every host of the model.
+  Pinning can cost more than OpenRouter's cheapest route. On 2026-12-11:
+  - Nemotron's cheapest route is an int4 host at 0.02 / 0.096 USD per million tokens, against 0.07 / 0.20 at the
+    pinned bf16 host;
+  - Luna's "flex" tier is half the standard price;
+  - Haiku costs the same everywhere.
+
+  The pinning rule excludes 4-bit hosts, because they would measure the host's quantization rather than the
+  model. Some cheaper Nemotron hosts with unstated quantization (Fireworks) were excluded too, because the rule
+  ranks known high-precision hosts first.
+
+**Cost.** This is calibration rule C2, the cost-truth check. All costs are billed costs as OpenRouter reports them.
+
+- Billed cost divided by list price times reported tokens is 1.00 for Haiku, Qwen and Nemotron, and 1.05 for
+  Luna. Token counts and prices therefore explain the bills.
+- What changes the ranking is prompt caching:
+  - **Luna:** 95% of input tokens served from cache;
+  - **Qwen:** 78%;
+  - **Nemotron:** 73%;
+  - **Haiku:** 0%. OpenRouter sends no cache-control markers to Anthropic, and the frozen request settings sent
+    none.
+- Against an estimate that assumes no caching, billed cost was 0.26× for Luna, 0.53× for Qwen, 0.73× for Nemotron
+  and 1.00× for Haiku.
+- Caching explains part of the cost ranking. Token volume explains the rest. Per episode:
+
+  | Model | Prompt tokens | Output tokens |
+  |---|---:|---:|
+  | Claude Haiku 5.5 | 8,435 | 345 |
+  | GPT-6 Luna | 4,187 | 107 |
+  | Qwen3.7-Flash | 6,598 | 500 |
+  | Nemotron 3.5 Lightning | 7,090 | 450 |
+
+  Without caching, Luna would cost about 0.45× Haiku per task rather than 0.12×.
+- Cache hit rates depend on how the runs were made: three replicates back to back, at concurrency 8, with no cache
+  markers. The cached-input column in the S5 table is exploratory, because it was not pre-specified. Haiku with
+  explicit cache markers would cost less than measured here, so the cost ratios hold for these settings only.
+- Spend: $2.47 of the $7 cap. The cap was never reached, so the worst-case overshoot described in the plan never
+  happened.
+
+**Refusals and lost episodes.**
+
+- No episode in the pilot or the test runs stopped as a model refusal or content filter (calibration rule C6).
+- No limit was hit (rule C4).
+- No arm is degraded: there were 0 integrity failures in 3,060 test episodes, and the served provider matched the
+  pin on every turn.
+
+**The answer line.**
+
+- Grading needs a fixed `ANSWER: {...}` line, and grading is strict. A right answer under another key, or a
+  clarifying question without the line, is a failure.
+- The instruction was revised once, before the pilot, under rule C5. That was the only revision the plan allowed.
+  Qwen and Nemotron still missed it often.
+- So H1 measures claims work and protocol following together. That is the task as registered: a system that reads
+  the line would fail the same way. S8 and S9 show the size of the format effect. The alias rule in S9 was
+  written after the dev pilot and is labelled that way.
+
+**Metric definitions.**
+
+- **First tool right** counts Haiku's habit of reading a claim before changing it as a wrong first tool: its
+  91.5% includes 21 such episodes, all in the confirmation slice, and all of which succeed. H3 compares the same model with 8 and 25 tools, so the habit
+  appears in both arms of the comparison.
+- **Clarification rate** counts the `needs_clarification` flag on the `ANSWER` line. A model that asks the right
+  question in prose, without the line, scores as not asking.
+
+**Who built what.**
+
+- Claude was involved in the harness's `ANSWER` instruction (the C5 revision) and reviewed the cases.
+- The reference model is a Claude model.
+- If the instruction's wording or key names suit Claude models better than others, H1 favours the reference. S9
+  shows that key naming moves the results. No model outside the Claude family checked the prompt.
+
+**The cases.**
+
+- The 200 cases were generated by one author's code.
+- They were reviewed by Claude at the user's request (`evals/cases/review-notes.md`), not by an independent
+  person.
+- The review found no wrong expected answers. It did find five ambiguity cases where every customer the request
+  could mean gives the same answer. Those cases now also accept a direct answer (deviation D5). The rule was
+  applied before any test data, and the cases it touches were found from the database.
+- **Synthetic data.** The generators are calibrated to UK motor and home insurance, and amounts are converted at a
+  fixed rate. That is fine for testing tool use, not for pricing or reserving.
+
+**The deployment.**
+
 - **Single tenant.** One database, one realm, local Keycloak; no multi-tenant isolation.
 - **Stub risk model.** The telematics tier is a transparent placeholder until that model exists.
+
+**Record-keeping.**
+
+- The freeze tag `prereg-v1` exists only in the run's local clone: the session's git proxy refused tag pushes. The
+  frozen commit, `db92421`, and the sha256 of each case file are in the plan's frontmatter. Every run folder
+  records the commit it ran at, so the freeze can be checked from the branch.
+- Model IDs on OpenRouter are dated, but providers can change what they serve. The runs are a snapshot of
+  2026-12-11.
+
+## Deviations from the plan
+
+Copied from the plan's Deviations Log. Every change made after sign-off is listed, with its timing relative to the
+data.
+
+- **D0 (2026-12-07, before sign-off):** no `input/ideas/<slug>-design.md`. The approved design is `docs/eval.md`,
+  `evals/experiments.py` and `docs/case-study.qmd`. Changes from that design, made at the user's direction before
+  any data:
+  - models come through OpenRouter, with a $20 total cap;
+  - the Claude-only model ladder (Haiku, Sonnet, Opus) becomes a non-inferiority comparison of low-cost models
+    against Haiku 5.5;
+  - H4's primary metric moves to all tool-using cases;
+  - the dev split gets one round of description tuning under an admission rule.
+- **D1 (2026-12-07, before sign-off):** "judge and scoring configuration after mailroom-dojo". mailroom-dojo's
+  scorer never calls a model: its "judge" is a pipeline verification agent, and "judge band" is a routing threshold.
+  So grading here stays deterministic, with no LLM judge. What's ported:
+  - paired percentile bootstrap (2,000 resamples, seed 42, pairing by ID) and exact McNemar;
+  - noise floor from replicates;
+  - the keep-rule shape;
+  - "an error is a zero" versus integrity exclusion from both arms;
+  - the denominator rule; the threshold registry with reasons;
+  - served-model, prompt-hash and billed-cost recording; temperature 0; the retry policy;
+  - the two-model, two-provider rule for prompt variants.
+  Added here because mailroom-dojo doesn't have it: Holm correction, a smallest effect of interest, non-inferiority
+  margins sized by power, and pre-registration. If an LLM judge is ever added, mailroom-dojo's gold-gate protocol
+  applies: blind human census, stratified audit, a Clopper-Pearson bar, kappa and confidence calibration.
+- **D2 (2026-12-07, operational, before the freeze, no data):** found while building Tasks 1–2.
+  - GPT-6 Luna's roster price was "0.05 / list". The pinned standard-tier `openai` endpoint lists $0.10 / $0.50,
+    the same as Haiku 5.5, so its test-arm estimate goes from ≈ $0.40 to $0.49. `evals/models.yaml` has the
+    corrected price. The planned total is still ≈ $10.
+  - The experiment index is written per split (`results/experiments-dev.json`, `results/experiments-test.json`), so
+    the dev pilot can't be mistaken for test arms. The ceiling rule reads the dev index; the confirmatory table reads
+    the test index.
+  - H1 uses the same 3 runs per case as every other arm (`runs.runs_per_case`).
+  - Two cases the decision rules leave open, settled here in the rules' listed order:
+    - when an H1 interval is both above −8 pp and entirely below 0 with Holm p < .05, the decision is
+      **non-inferior**, with the note "worse than the reference, within the margin";
+    - when an H2–H4 interval is above max(0, NF) with Holm p < .05 but its upper bound is below +5 pp, the decision
+      is **supported**, with the note "smaller than the smallest effect of interest".
+  - A family is decided only when all its tests have run, because Holm needs the whole family. Until then each of
+    its tests shows "family incomplete".
+  - The dry-run heuristic in `evals/experiments.py` assumes no prompt caching and puts the test phase at about
+    $5.20, inside the planned ≈ $6.8.
+  - From the two-stage review of Tasks 1–2 (spec, then methodological quality):
+    - **Output failures.** A refusal, content-filter, `max_tokens` or `max_turns` stop fails the episode even if
+      an ANSWER line came first. Invalid tool arguments, whether schema-rejected or not valid JSON, are counted as
+      validation failures. They don't fail the episode by themselves: the task is judged on its answer and state.
+      Malformed arguments are replayed to the provider as `{}`, so a model's mistake can't turn into an API error.
+    - **Integrity failures.** An OpenRouter `finish_reason: error` is an integrity failure. Client errors
+      (400/404/422/401/403) stay integrity failures, as the plan says, but are labelled `client_error` and read by
+      hand under C3, because a model's own output can make a request invalid.
+    - **Resume passes are enforced.** After the first session and `runs.resume_passes` (3) resume sessions not cut
+      short by the cap, a run is *final*. Its missing cases drop out of both arms, it is marked degraded above 2%,
+      and the experiment index uses it. Re-attempts are bounded.
+    - **Budget.** Paid runs must name `--max-cost`. Every session is also capped at the registered total minus the
+      spend recorded in `results/*/episodes.jsonl`. `evals.experiments` also caps at the phase cap: dev runs
+      without a tag against `budget.pilot_usd`, test against `budget.test_usd`. Tuning runs (Task 6) use `evals.run`
+      with `--tag tuning` and `--max-cost` at most `budget.tuning_usd`. The worst overshoot is the calls already in
+      flight when the cap is reached (up to `--concurrency`, about $0.25 at the dearest model), plus any call that
+      timed out after being billed; Limitations will say so.
+    - **Guard.** The held-out guard also covers `--split all`, which contains the test cases. A dirty tree is
+      refused even with `--deviation`, because a test run has to be reproducible from a commit.
+    - **Reuse.** An arm is reused only if model, endpoint, settings, `max_turns`, `max_tokens` and the system-prompt
+      hash all match. Test arms must also have been run at `prereg-v1`. Tagged runs (smoke, tuning) are never
+      reused.
+    - **C1 drops** are listed in `c1_dropped` in `evals/models.yaml`. The H1 family is the roster minus that list,
+      so Holm's m is 7 minus the number dropped.
+    - **Majority rule.** With fewer than three complete runs, "pass" is still mean > 0.5, so 1 of 2 is a fail.
+    - **The request body** sends `provider.only` alongside `order`. It is stricter than `order` alone and has the
+      same effect with `allow_fallbacks: false`.
+    - **Endpoints checked** against OpenRouter's public model and endpoint listings on 2026-12-07:
+      - all 8 pinned endpoints exist, and their provider names, quantizations and prices match `evals/models.yaml`;
+      - every one accepts `reasoning` and tools;
+      - temperature is unsupported on Haiku 5.5 and GPT-6 Luna, as registered;
+      - each model's canonical slug (the ID plus a date) is recorded and accepted by the served-model check.
+- **D3 (2026-12-11, the user's decisions after the diagnostic runs; before the pilot and the freeze; dev data
+  only).** The diagnostics (`results/diagnostics-2026-12-11.md`: 13 arms × 8 dev cases, one per slice, $0.066; then
+  the C5 checks) raised four questions. The user decided:
+  1. **ANSWER instruction: revise it.** C5 applied once, on the diagnostic evidence rather than on the full pilot
+     as C5 describes, so the pilot measures the revised instruction. C5's one revision is used up.
+  2. **Grading: keep it strict.** Dev case ambiguity-009 has only one matching claim, a flaw in the
+     `ambiguity()` surname loop of `evals/build_cases.py`, and ambiguity-014 is arguable. The case review stays
+     with Task 3; the test split is not affected. Secondary outcome S8 (H1 without the ambiguity slice, no
+     decision) is pre-registered now, before any pilot or test data, so the effect of the slice can be seen.
+  3. **DeepSeek: drop it.** Its first-party endpoint is excluded by the account's privacy setting, and the
+     pinning rule allows no other.
+  4. **A more conservative design that spends less.** Mistral Small, Gemma 4 26B and GLM-5.3-Flash are removed.
+     Their list prices are above the reference's, and they are the rest of the registered C1 drop order. The
+     cut uses price, not scores: on the 8 diagnostic cases GLM scored 8/8, Mistral 5/8 and Gemma 3/8, so it does
+     not remove only weak models. Consequences:
+     - the roster is 4 models; H1 has 3 tests (Qwen3.7-Flash, GPT-6 Luna, Nemotron 3.5 Lightning vs Haiku 5.5);
+       the confirmatory family is 9 tests. The ablations are unchanged;
+     - with Holm's m = 3 instead of 7, the "inferior" decision needs less correction. "Non-inferior" uses only
+       the CI, so it is unchanged. Power per comparison is unchanged (102 cases);
+     - C1's drop order is Nemotron, then Luna;
+     - caps: total $7 (was $20), pilot $1.25 (was $4), tuning $1 (was $1.5), test $4 (was $12), from measured
+       costs. The projected spend is ≈ $3.4 including the $0.12 already spent.
+- **D4 (2026-12-11, the user's decisions after the dev pilot; before the freeze and any test data).** From
+  `results/pilot-calibration.md`:
+  1. **Task 6 skipped.** At most 2 of the 41 failing baseline episodes point at the tool descriptions; 40 are about
+     the ANSWER line. One round of tuning had little to fix and was unlikely to meet the admission rule. The full
+     descriptions stay as they are, and the $1 tuning cap is unspent.
+  2. **S9 added.** With strict grading, most dev failures were a right value under another key (e.g. `claim_count`
+     for `count`). S9 repeats H1 with a fixed alias rule so the write-up can show how much of each gap is key
+     naming. It is secondary, with no decision. It is written after seeing dev failures, and labelled that way.
+     The confirmatory H1 decisions are unchanged.
+  - Code: `lenient_values`, `task_success_lenient` in `evals/grade.py`; `SENSITIVITY` in `evals/compare.py`.
+    The ten pilot runs were re-graded to add the field; their strict grades are unchanged.
+  - On dev, lenient vs strict task success: Haiku 100.0 vs 99.0%, Luna 99.0 vs 95.9%, Qwen 86.7 vs 86.7%,
+    Nemotron 84.7 vs 76.5%.
+- **D5 (2026-12-11, case review, Task 3; before the freeze and any test data).** The review
+  (`evals/cases/review-notes.md`) found no wrong expected answer. It found five ambiguity cases where every
+  customer the request could mean gives the same answer, so answering directly is as right as asking: dev
+  ambiguity-009 and -014, test ambiguity-001, -007 and -010.
+  - Rule, in the generator (`Builder._same_answer`): such a case lists the direct answer in `alt_answers`, and
+    `evals/grade.py` accepts either the expected answer or an alternative, in strict and lenient grading. No other
+    case changed; the cases still regenerate identically.
+  - The two cases flagged first (dev ambiguity-009 and -014) came from the diagnostics. The rule was then applied
+    to every case, and the test cases it touches were found by the database, not by any model output.
+  - The dev pilot was re-graded: the baseline arms are unchanged; Qwen's three ablation arms gain one case each;
+    the ceiling flags are unchanged.
+  - S8 (H1 without the ambiguity slice) still reports how much the slice moves H1.
 
 Code: [github.com/Exios66/claims-desk-mcp](https://github.com/Exios66/claims-desk-mcp)

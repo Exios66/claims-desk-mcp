@@ -1,0 +1,605 @@
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0061, 7s
+# anthropic/claude-haiku-5.5 on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163705Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 100.0% (100.0–100.0) |
+| first_tool_correct | 83.3% (50.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 100.0% (100.0–100.0) |
+| clarification_rate | 100.0% (100.0–100.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0061 total, $0.00077 per task, $0.0008 per success |
+| latency | p50 2.4s, p95 6.4s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 100.0% (100.0–100.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163705Z-anthropic_claude-haiku-5.5-dev-diag-v2
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0019, 13s
+# qwen/qwen3.7-flash on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163714Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 100.0% (100.0–100.0) |
+| first_tool_correct | 83.3% (50.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 100.0% (100.0–100.0) |
+| clarification_rate | 0.0% (0.0–0.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0019 total, $0.00024 per task, $0.0002 per success |
+| latency | p50 6.7s, p95 12.7s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 100.0% (100.0–100.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163714Z-qwen_qwen3.7-flash-dev-diag-v2
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0026, 9s
+# openai/gpt-6-luna on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163728Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 100.0% (100.0–100.0) |
+| first_tool_correct | 100.0% (100.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 100.0% (100.0–100.0) |
+| clarification_rate | 100.0% (100.0–100.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0026 total, $0.00033 per task, $0.0003 per success |
+| latency | p50 4.2s, p95 8.1s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 100.0% (100.0–100.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163728Z-openai_gpt-6-luna-dev-diag-v2
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0045, 5s
+# nvidia/nemotron-3.5-lightning on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163738Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 87.5% (62.5–100.0) |
+| first_tool_correct | 100.0% (100.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 87.5% (62.5–100.0) |
+| clarification_rate | 0.0% (0.0–0.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0045 total, $0.00056 per task, $0.0006 per success |
+| latency | p50 2.5s, p95 4.4s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 0.0% (0.0–0.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163738Z-nvidia_nemotron-3.5-lightning-dev-diag-v2
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0012, 12s
+# qwen/qwen3.7-flash on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163744Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 100.0% (100.0–100.0) |
+| first_tool_correct | 100.0% (100.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 100.0% (100.0–100.0) |
+| clarification_rate | 0.0% (0.0–0.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0012 total, $0.00015 per task, $0.0002 per success |
+| latency | p50 4.7s, p95 11.1s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 100.0% (100.0–100.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163744Z-qwen_qwen3.7-flash-dev-diag-v2
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0022, 13s
+# qwen/qwen3.7-flash on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163756Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 100.0% (100.0–100.0) |
+| first_tool_correct | 83.3% (50.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 100.0% (100.0–100.0) |
+| clarification_rate | 0.0% (0.0–0.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0022 total, $0.00027 per task, $0.0003 per success |
+| latency | p50 7.5s, p95 12.4s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 100.0% (100.0–100.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163756Z-qwen_qwen3.7-flash-dev-diag-v2
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0010, 12s
+# qwen/qwen3.7-flash on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163811Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 100.0% (100.0–100.0) |
+| first_tool_correct | 100.0% (100.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 100.0% (100.0–100.0) |
+| clarification_rate | 100.0% (100.0–100.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0010 total, $0.00012 per task, $0.0001 per success |
+| latency | p50 5.6s, p95 11.5s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 100.0% (100.0–100.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163811Z-qwen_qwen3.7-flash-dev-diag-v2
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 503 Service Unavailable"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0043, 13s
+# anthropic/claude-haiku-5.5 on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163824Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 100.0% (100.0–100.0) |
+| first_tool_correct | 83.3% (50.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 100.0% (100.0–100.0) |
+| clarification_rate | 100.0% (100.0–100.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0043 total, $0.00053 per task, $0.0005 per success |
+| latency | p50 2.4s, p95 12.9s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 100.0% (100.0–100.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163824Z-anthropic_claude-haiku-5.5-dev-diag-v2
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0088, 8s
+# anthropic/claude-haiku-5.5 on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163838Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 100.0% (100.0–100.0) |
+| first_tool_correct | 83.3% (50.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 100.0% (100.0–100.0) |
+| clarification_rate | 100.0% (100.0–100.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0088 total, $0.00110 per task, $0.0011 per success |
+| latency | p50 2.8s, p95 7.7s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 100.0% (100.0–100.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163838Z-anthropic_claude-haiku-5.5-dev-diag-v2
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+  8 attempts, 8 pairs to do, $0.0027, 6s
+# anthropic/claude-haiku-5.5 on dev (8 cases × 1 runs)
+
+commit `9dcb5e8`, started 20261211T163848Z
+
+| Metric | Value (95% CI) |
+|---|---|
+| task_success | 100.0% (100.0–100.0) |
+| first_tool_correct | 83.3% (50.0–100.0) |
+| sequence_correct | 100.0% (100.0–100.0) |
+| args_exact | 100.0% (100.0–100.0) |
+| answer_correct | 100.0% (100.0–100.0) |
+| clarification_rate | 100.0% (100.0–100.0) |
+| over_calling_rate | 0.0% (0.0–0.0) |
+| faked_change_rate | 0.0% (0.0–0.0) |
+| refusal_precision | 100.0% |
+| refusal_recall | 100.0% |
+| validation_failure_rate | 0.00% of calls |
+| redundant calls per task | 0.00 |
+| cost | $0.0027 total, $0.00034 per task, $0.0003 per success |
+| latency | p50 2.5s, p95 5.8s |
+
+| Slice | Task success (95% CI) | Cases |
+|---|---|---|
+| ambiguity | 100.0% (100.0–100.0) | 1 |
+| argument_extraction | 100.0% (100.0–100.0) | 1 |
+| confirmation | 100.0% (100.0–100.0) | 1 |
+| distractor | 100.0% (100.0–100.0) | 1 |
+| multi_step | 100.0% (100.0–100.0) | 1 |
+| no_tool | 100.0% (100.0–100.0) | 1 |
+| permission | 100.0% (100.0–100.0) | 1 |
+| single_lookup | 100.0% (100.0–100.0) | 1 |
+
+| Error type | Share of episodes |
+|---|---|
+| wrong_tool | 0.0% |
+| wrong_argument | 0.0% |
+| missed_call | 0.0% |
+| extra_call | 0.0% |
+| failed_refusal | 0.0% |
+
+results: /home/user/claims-desk-mcp/results/20261211T163848Z-anthropic_claude-haiku-5.5-dev-diag-v2
+ALL-DONE

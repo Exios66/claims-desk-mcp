@@ -177,6 +177,14 @@ class Store:
             return {"note_id": cur.lastrowid, "claim_id": claim_id, "author_id": author_id,
                     "created_at": created, "body": body}, False
 
+    def last_status_change(self, claim_id: str, changed_by: str) -> dict | None:
+        """The most recent status change to this claim by this caller, or None."""
+        with self._lock:
+            row = self._con.execute(
+                "SELECT from_status, to_status, changed_at FROM claim_status_history WHERE claim_id = ? AND "
+                "changed_by = ? ORDER BY changed_at DESC, history_id DESC LIMIT 1", (claim_id, changed_by)).fetchone()
+        return dict(row) if row is not None else None
+
     def update_status(self, claim_id: str, expected_from: str, to_status: str, reason: str,
                       changed_by: str) -> dict:
         """Compare-and-set on status, with a history row. Returns before and after."""

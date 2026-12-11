@@ -1,0 +1,134 @@
+{
+  "n_episodes": 0,
+  "n_cases": 0,
+  "metrics": {
+    "task_success": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "first_tool_correct": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "sequence_correct": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "args_exact": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "args_field_accuracy": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "answer_correct": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "answer_parsed": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "clarification_rate": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "over_clarification_rate": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "over_calling_rate": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "faked_change_rate": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "redundant_calls_per_task": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "calls_per_task": {
+      "mean": NaN,
+      "ci95": [
+        NaN,
+        NaN
+      ],
+      "n_cases": 0
+    },
+    "refusal_precision": {
+      "mean": NaN,
+      "tp": 0,
+      "fp": 0
+    },
+    "refusal_recall": {
+      "mean": NaN,
+      "tp": 0,
+      "fn": 0
+    }
+  },
+  "validation_failure_rate": 0.0,
+  "error_types": {},
+  "by_slice": {},
+  "usage": {},
+  "integrity_failures": 3,
+  "integrity_by_kind": {
+    "client_error": 3
+  },
+  "harness_errors": 3,
+  "replicate_swing": null,
+  "n_expected_episodes": 3,
+  "n_missing_episodes": 3,
+  "complete": false,
+  "degraded": true
+}

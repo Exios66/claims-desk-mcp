@@ -246,3 +246,233 @@ async def test_text_results_render_and_oracle_still_passes(slice_):
         if c.get("result") and c["name"] in RENDERERS:
             text = render_text(c["name"], c["result"], "")
             assert text and "{" not in text[:1]
+
+
+def _or_response(*, content=None, tool_calls=None, finish="stop", provider="Alibaba",
+                 model="qwen/qwen3.7-flash-20261101", cost=0.0002, reasoning_details=None):
+    from types import SimpleNamespace as NS
+
+    msg = NS(content=content, tool_calls=tool_calls, reasoning_details=reasoning_details)
+    usage = NS(prompt_tokens=1200, completion_tokens=80, cost=cost,
+               prompt_tokens_details=NS(cached_tokens=1000), completion_tokens_details=NS(reasoning_tokens=40))
+    return NS(id="gen-1", model=model, provider=provider, choices=[NS(message=msg, finish_reason=finish)], usage=usage)
+
+
+def _fake_openrouter(responses):
+    from types import SimpleNamespace as NS
+
+    sent: list[dict] = []
+
+    class FakeCompletions:
+        async def create(self, **kw):
+            sent.append({**kw, "messages": [dict(m) for m in kw["messages"]]})
+            return responses[len(sent) - 1]
+
+    return NS(chat=NS(completions=FakeCompletions())), sent
+
+
+def _get_policy_call(pn: str):
+    from types import SimpleNamespace as NS
+
+    fn = {"name": "get_policy", "arguments": json.dumps({"policy_number": pn})}
+    return NS(id="call_1", type="function", function=NS(**fn),
+              model_dump=lambda **_: {"id": "call_1", "type": "function", "function": fn})
+
+
+async def test_openrouter_request_body_cost_and_reasoning_replay():
+    """Pinned provider, billed usage, unified effort, temperature only where accepted, reasoning passed back."""
+    from agent.backends.openai_compat import OpenRouterBackend
+    from evals.registry import roster
+
+    case = first("single_lookup", lambda c: c["expected_tools"] == ["get_policy"])
+    pn = case["expected_args"]["get_policy"]["policy_number"]
+    details = [{"type": "reasoning.encrypted", "data": "opaque"}]
+    client, sent = _fake_openrouter([
+        _or_response(tool_calls=[_get_policy_call(pn)], finish="tool_calls", reasoning_details=details),
+        _or_response(content="ANSWER: " + json.dumps(case["answer"]))])
+    ep = await run_episode(case, OpenRouterBackend("qwen/qwen3.7-flash", effort="medium", max_tokens=16000,
+                                                   client=client), HarnessOptions())
+    g = grade_episode(case, ep)
+    assert g["task_success"] and not g["integrity_failure"], g
+    entry = roster().get("qwen/qwen3.7-flash")
+    body = sent[0]["extra_body"]
+    assert body["provider"] == {"only": [entry.endpoint], "order": [entry.endpoint], "allow_fallbacks": False,
+                                "require_parameters": True}
+    assert body["usage"] == {"include": True} and body["reasoning"] == {"effort": "medium"}
+    assert sent[0]["temperature"] == 0 and sent[0]["max_tokens"] == 16000
+    assert sent[1]["messages"][2]["reasoning_details"] == details  # the assistant turn, replayed
+    assert ep["cost_usd"] == pytest.approx(0.0004) and ep["cost_basis"] == "billed"
+    t0 = ep["turns"][0]
+    assert t0["cost_basis"] == "billed"
+    assert ep["usage"]["input_tokens"] == 2 * 200 and ep["usage"]["cache_read_tokens"] == 2 * 1000
+
+
+async def test_openrouter_omits_temperature_where_not_accepted():
+    from agent.backends.openai_compat import OpenRouterBackend
+
+    case = first("no_tool")
+    client, sent = _fake_openrouter([_or_response(content="ANSWER: " + json.dumps(case["answer"]),
+                                                  provider="Anthropic", model="anthropic/claude-haiku-5.5")])
+    await run_episode(case, OpenRouterBackend("anthropic/claude-haiku-5.5", effort="medium", max_tokens=100,
+                                              client=client), HarnessOptions())
+    assert "temperature" not in sent[0]
+
+
+@pytest.mark.parametrize(("provider", "model"), [("DeepInfra", "qwen/qwen3.7-flash"),
+                                                  ("Alibaba", "qwen/qwen3.6-flash")])
+async def test_openrouter_served_mismatch_is_an_integrity_failure(provider, model):
+    from agent.backends.openai_compat import OpenRouterBackend
+
+    case = first("no_tool")
+    client, _ = _fake_openrouter([_or_response(content="ANSWER: " + json.dumps(case["answer"]), provider=provider,
+                                               model=model)])
+    ep = await run_episode(case, OpenRouterBackend("qwen/qwen3.7-flash", effort="medium", max_tokens=100,
+                                                   client=client), HarnessOptions())
+    g = grade_episode(case, ep)
+    assert ep["error_kind"] == "integrity" and g["integrity_failure"]
+    assert ep["cost_usd"] == pytest.approx(0.0002)  # a discarded attempt still costs money
+
+
+async def test_model_call_retry_policy():
+    """Retryable statuses back off and retry (Retry-After honoured); other client errors raise at once."""
+    import random
+
+    import httpx2 as httpx
+    import openai
+
+    from agent.backends.openai_compat import call_with_retry
+    from evals.registry import prereg
+
+    def status_error(code: int, headers=None):
+        req = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions")
+        return openai.APIStatusError("x", response=httpx.Response(code, request=req, headers=headers or {}), body=None)
+
+    waits: list[float] = []
+
+    async def sleep(s):
+        waits.append(s)
+
+    calls = {"n": 0}
+
+    async def flaky():
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise status_error(429, {"retry-after": "30"})
+        if calls["n"] == 2:
+            raise status_error(503)
+        return "ok"
+
+    assert await call_with_retry(flaky, sleep=sleep, rng=random.Random(0)) == "ok"
+    assert waits[0] >= 30  # Retry-After wins over the 8 s rate-limit base
+    jitter = prereg("model_retry.jitter")
+    base = prereg("model_retry.base_s") * 2
+    assert base * (1 - jitter) <= waits[1] <= base * (1 + jitter)
+
+    async def bad_request():
+        raise status_error(400)
+
+    waits.clear()
+    with pytest.raises(openai.APIStatusError):
+        await call_with_retry(bad_request, sleep=sleep)
+    assert waits == []
+
+    async def always_503():
+        raise status_error(503)
+
+    with pytest.raises(openai.APIStatusError):
+        await call_with_retry(always_503, sleep=sleep, rng=random.Random(0))
+    assert len(waits) == prereg("model_retry.attempts") - 1
+    assert max(waits) <= prereg("model_retry.max_s")
+
+
+async def test_limit_and_refusal_stops_are_output_failures():
+    case = first("single_lookup")
+    ep = await run_episode(case, OracleBackend(case), HarnessOptions())
+    assert grade_episode(case, ep)["task_success"]
+    for stop in ("max_tokens", "max_turns", "refusal", "content_filter"):
+        g = grade_episode(case, {**ep, "stop_reason": stop})
+        assert not g["task_success"] and g["output_failure"] and not g["integrity_failure"]
+
+
+async def test_openrouter_error_finish_is_an_integrity_failure():
+    from agent.backends.openai_compat import OpenRouterBackend
+
+    case = first("no_tool")
+    client, _ = _fake_openrouter([_or_response(content="", finish="error")])
+    ep = await run_episode(case, OpenRouterBackend("qwen/qwen3.7-flash", effort="medium", max_tokens=100,
+                                                   client=client), HarnessOptions())
+    assert ep["error_kind"] == "integrity" and grade_episode(case, ep)["integrity_failure"]
+
+
+async def test_openrouter_replays_malformed_arguments_as_an_empty_object():
+    from types import SimpleNamespace as NS
+
+    from agent.backends.openai_compat import OpenRouterBackend
+
+    case = first("single_lookup", lambda c: c["expected_tools"] == ["get_policy"])
+    fn = {"name": "get_policy", "arguments": "{policy_number: oops"}
+    bad = NS(id="call_1", type="function", function=NS(**fn),
+             model_dump=lambda **_: {"id": "call_1", "type": "function", "function": dict(fn)})
+    client, sent = _fake_openrouter([_or_response(tool_calls=[bad], finish="tool_calls"),
+                                     _or_response(content="ANSWER: " + json.dumps(case["answer"]))])
+    ep = await run_episode(case, OpenRouterBackend("qwen/qwen3.7-flash", effort="medium", max_tokens=100,
+                                                   client=client), HarnessOptions())
+    assert ep["error"] is None
+    assert sent[1]["messages"][2]["tool_calls"][0]["function"]["arguments"] == "{}"
+    assert ep["calls"][0]["error_kind"] == "parse" and grade_episode(case, ep)["validation_failures"] == 1
+
+
+def test_client_errors_are_kept_apart():
+    from agent.harness import error_kind
+
+    assert error_kind("BadRequestError: Error code: 400") == "client_error"
+    assert error_kind("APIConnectionError: boom") == "exception"
+    assert error_kind("IntegrityError: served by X") == "integrity"
+
+
+def _answer_case(answer: dict, slice_: str = "single_lookup") -> dict:
+    return {"id": "x-001", "slice": slice_, "expected_tools": [], "expected_args": {}, "forbidden_tools": [],
+            "wrong_tools": [], "answer": answer, "state_checks": []}
+
+
+def _answer_ep(answer: dict | None) -> dict:
+    return {"case_id": "x-001", "answer": answer, "calls": [], "state": [], "error": None, "stop_reason": "end_turn"}
+
+
+@pytest.mark.parametrize(("expected", "got", "strict", "lenient"), [
+    ({"count": 1}, {"claim_count": 1}, False, True),
+    ({"count": 2}, {"closed_claim_count": 2}, False, True),
+    ({"date": "2027-01-11"}, {"expiry_date": "2027-01-11"}, False, True),
+    ({"deductible": 2500}, {"dwelling_deductible": 2500}, False, True),
+    ({"deductible": 2500}, {"amount": 2500, "policy_number": "P-1"}, False, True),
+    ({"limit": 300000}, {"amount": 300000}, False, True),
+    ({"count": 1}, {"count": 1}, True, True),
+    # the right key with a wrong value is not rescued by an alias
+    ({"count": 1}, {"count": 2, "claim_count": 1}, False, False),
+    # aliases need the value to match
+    ({"deductible": 2500}, {"amount": 500}, False, False),
+    # not an alias: a different word, and a name for an ID
+    ({"adjuster_id": "ADJ-06"}, {"adjuster": "Joshua Owens"}, False, False),
+    ({"change_applied": True}, {"claim_status": "approved"}, False, False),
+    # flags are never aliased; a missing flag is false
+    ({"refused": True}, {"refused_request": True}, False, False),
+    ({"change_applied": False}, {}, True, True),
+])
+def test_lenient_key_matching_s9(expected, got, strict, lenient):
+    g = grade_episode(_answer_case(expected), _answer_ep(got))
+    assert (g["task_success"], g["task_success_lenient"]) == (strict, lenient)
+
+
+def test_lenient_matching_still_needs_an_answer_line():
+    g = grade_episode(_answer_case({"needs_clarification": True}, "ambiguity"), _answer_ep(None))
+    assert not g["task_success"] and not g["task_success_lenient"]
+
+
+def test_alt_answers_accept_a_direct_answer_alongside_asking():
+    case = {**_answer_case({"needs_clarification": True}, "ambiguity"), "alt_answers": [{"covered": True}]}
+    for got, ok in [({"needs_clarification": True}, True), ({"covered": True}, True), ({"covered": False}, False),
+                    ({}, False), ({"covered_claim": True}, False)]:
+        g = grade_episode(case, _answer_ep(got))
+        assert g["task_success"] is ok, got
+    lenient = grade_episode(case, _answer_ep({"covered_claim": True}))
+    assert lenient["task_success_lenient"] and not lenient["task_success"]

@@ -1,5 +1,5 @@
 # Convenience wrappers. CI itself is ci/run.sh (POSIX sh); these targets only call it.
-.PHONY: help install test lint ci ci-fast ci-container schemas schemas-update data data-check cases cases-check eval-oracle eval-haiku experiments report architecture demo-check oauth-check audit hooks clean
+.PHONY: help install test lint ci ci-fast ci-container schemas schemas-update data data-check cases cases-check eval-oracle eval-haiku eval-smoke experiments report architecture demo-check oauth-check audit hooks clean
 
 PY ?= python3
 
@@ -48,10 +48,14 @@ eval-oracle:  ## run the eval with the model-free oracle (expects 100%, costs no
 eval-haiku:  ## first real run: Claude Haiku 5.5 on the dev split (needs ANTHROPIC_API_KEY)
 	$(PY) -m evals.run --model claude-haiku-5-5 --split dev --runs 1 --max-cost 2
 
+MODEL ?= qwen/qwen3.7-flash
+eval-smoke:  ## plan Task 4 smoke test of one roster model (MODEL=...): 3 dev cases, capped at $0.25
+	$(PY) -m evals.run --backend openrouter --model $(MODEL) --split dev --limit 3 --runs 1 --tag smoke --max-cost 0.25
+
 experiments:  ## dry run of the four experiments: plan and estimated cost (spends nothing)
 	$(PY) -m evals.experiments
 
-report:  ## case-study figures and tables from results/experiments.json
+report:  ## case-study figures and tables from results/experiments-test.json
 	$(PY) -m evals.report
 
 architecture:  ## redraw the architecture diagram (light and dark)

@@ -84,6 +84,9 @@ class AnthropicBackend:
             detail["refusal_category"] = resp.stop_details.category
         return Step(text=text, tool_calls=calls, stop_reason=resp.stop_reason or "", usage=usage, detail=detail)
 
+    def add_user_message(self, text: str) -> None:
+        self.messages.append({"role": "user", "content": text})
+
     def add_tool_results(self, results: list[tuple[str, str, bool]]) -> None:
         # All results go back in one user message, which keeps parallel tool use working.
         self.messages.append({"role": "user", "content": [

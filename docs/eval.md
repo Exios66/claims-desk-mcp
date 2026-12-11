@@ -25,7 +25,13 @@ The system prompt asks the model to end with one line, `ANSWER: {...}`, using a 
 (`covered`, `payable_amount`, `count`, `claim_status`, `needs_clarification`, `refused`, `change_applied`, ...). The
 same keys are offered on every case, so the line says nothing about what a case expects; it exists so answers can
 be graded by code. That instruction is part of the setup and could shift behaviour slightly, which the case study
-should say.
+should say. Since the registered study, the prompt also defines each key and the tool field it comes from
+(`amount` is a claim's `paid_to_date`, `date` a policy's `expiry_date`), because the test runs showed models
+putting the right value under a neighbouring key.
+
+**Answer repair** (added after the study; `--answer-repair`, on by default, off in every v1 run). When the final
+reply has no parseable line, the harness asks once for the line alone. Tool calls in that reply are not run. The
+grade records `answer_repaired`, and `task_success_first_reply` scores the episode as if there had been no repair.
 
 ## Checking the eval itself
 
@@ -48,8 +54,8 @@ should say.
 All graded by code ([`evals/grade.py`](../evals/grade.py)): task success (answer, database state, no forbidden call),
 first-tool and whole-sequence selection, argument accuracy (exact and per field) and validation failures, refusal
 precision and recall, clarification rate on the ambiguity slice, over-calling on the no-tool slice, faked
-confirmations, redundant calls, cost and latency. Confidence intervals are 95% bootstraps over cases, with each
-case's runs averaged first. Errors are typed as wrong tool, wrong argument, missed call, extra call or failed refusal.
+confirmations, redundant calls, cost and latency. Confidence intervals are 95% percentile bootstraps over cases (the registered
+2,000 resamples and seed), with each case's runs averaged first; integrity failures are excluded. Errors are typed as wrong tool, wrong argument, missed call, extra call or failed refusal.
 
 ## Running
 
@@ -62,45 +68,116 @@ python -m evals.run --backend oracle --split all
 ```
 
 ```bash
-python -m evals.run --model claude-haiku-5-5 --split dev --runs 1 --max-cost 2
+python -m evals.run --backend openrouter --model qwen/qwen3.7-flash --split dev --runs 1 --max-cost 0.5
 ```
 
-Claude runs need `ANTHROPIC_API_KEY`. Settings recorded in `config.json`: effort `medium` for every model by default
-(set explicitly, because defaults differ by model), prompt caching on, no refusal fallback (a fallback would answer
-with a different model, so a refusal is scored as a failure), strict schemas off unless `--strict`. `--max-cost` stops
-a run once it has spent that many dollars.
+The comparison runs every model through OpenRouter (`--backend openrouter`). Each model in
+[`evals/models.yaml`](../evals/models.yaml) is pinned to one provider endpoint (`provider.only`, no fallbacks,
+`require_parameters`), so a run never silently moves to another host or quantization. Every turn records the served
+model and provider, and a mismatch makes the episode an integrity failure. Each turn also records OpenRouter's billed
+cost (`usage.include`), with reasoning and cached tokens. Reasoning effort is `medium` for every model, and
+temperature is 0 where the model accepts it. The key comes from `OPENROUTER_API_KEY`; in a cloud session the network
+proxy injects it. `--backend anthropic` (direct Claude API, `ANTHROPIC_API_KEY`) and `--backend openai` (vLLM) still
+work.
+
+Every number the runner and the analysis use is in [`evals/prereg.yaml`](../evals/prereg.yaml), each with its
+reason. That covers runs per case, retries, the spending caps, the bootstrap settings and the decision thresholds.
+`config.json` records:
+
+- the settings;
+- the pinned endpoint;
+- the case IDs and the case file's sha256;
+- the system prompt's sha256;
+- the git commit and tags;
+- the Python and SDK versions.
+
+### Integrity, retries, spending cap and resume
+
+Following mailroom-dojo, an error by the model is a zero, and an error by the infrastructure is never scored:
+
+- **Integrity failures** are not scored. These are an API or harness exception, a spending-cap stop, or a served
+  model or provider that differs from the pinned one. The episode is re-attempted: up to `--retries` times within the
+  run, then again on `--resume`.
+- **Every attempt stays in `episodes.jsonl`**, under an `attempt` index. Grading uses the last complete attempt for
+  each (case, run). Cost counts every attempt, and the summary shows separately what was spent on discarded attempts.
+- **Output failures are scored as failures.** These are a missing ANSWER line, or a refusal, content-filter,
+  `max_tokens` or `max_turns` stop. Invalid tool arguments, whether schema-rejected or not valid JSON, count as
+  validation failures. Malformed arguments are replayed to the provider as `{}`.
+- **Model calls retry with backoff:** 5 attempts, 1 s base (8 s after a rate limit), 60 s maximum, 0.3 jitter, and
+  Retry-After is honoured.
+- **`--max-cost`** is required for a paid backend and is checked before every model call. It is also capped at
+  what is left of the registered total (`budget.total_usd`, $7), summed from every `results/*/episodes.jsonl`. A
+  run that reaches the cap stops cleanly with `status: stopped`, and `python -m evals.run --resume results/<run>` finishes only the
+  missing pairs. Resume refuses if the case file or the system prompt changed.
+- **After 3 resume passes a run is final.** Any integrity failures left are accepted as missing: those cases drop
+  out of both arms of each comparison. The OpenRouter error finish (`finish_reason: error`) is an integrity failure.
+  Provider client errors (400, 404, 422) are labelled `client_error` so they can be read by hand.
+- **`summary.json`** says whether the run is `complete`, how many integrity failures it had, how many episodes are
+  missing, whether it is `degraded` (more than 2% missing), and its replicate swing.
+
+A model run on the held-out split (`--split test`, or `--split all`, which contains it) is refused on a dirty tree,
+or when HEAD is not tagged `prereg-v1`. To
+override that, pass `--deviation "<why>"`; the reason is written into `config.json`.
 
 ## Experiments
 
-[`evals/experiments.py`](../evals/experiments.py) defines the four experiments as arms of `evals.run`, all on the
-held-out test split with three runs per case:
+[`evals/experiments.py`](../evals/experiments.py) defines the four experiments of the pre-registered plan
+([`input/ideas/model-comparison-plan.md`](../input/ideas/model-comparison-plan.md)) as arms of `evals.run`:
 
 | Experiment | Arms | Models |
 |---|---|---|
-| 1-models | baseline settings | Haiku, Sonnet, Opus 5.5, plus the open-weight model if deployed |
-| 2-descriptions | full vs one-line descriptions (`--descriptions terse`) | Haiku, Sonnet |
-| 3-toolbox | 8 tools vs 25 (`--decoys`: 17 plausible read-only decoys, listed alphabetically among the real ones) | Haiku, Sonnet |
-| 4-results | structured JSON vs prose tool results (`--result-format text`) | Haiku, Sonnet |
+| 1-models (H1) | baseline settings | every roster model in `evals/models.yaml` |
+| 2-descriptions (H2) | full vs one-line descriptions (`--descriptions terse`) | Haiku 5.5, Qwen3.7-Flash |
+| 3-toolbox (H3) | 8 tools vs 25 (`--decoys`: 17 plausible read-only decoys, listed alphabetically among the real ones) | Haiku 5.5, Qwen3.7-Flash |
+| 4-results (H4) | structured JSON vs prose tool results (`--result-format text`) | Haiku 5.5, Qwen3.7-Flash |
 
-Baselines are shared, and any arm already in `results/` with the same settings and case file is reused.
+Baselines are shared. An arm already in `results/` with the same settings, pinned endpoint and case file is reused if
+it is complete. If it is partial, it is resumed, and only the remaining pairs are estimated and run. A run that stops
+on cost stops the sequence. The index is written per split, to `results/experiments-<split>.json`.
 
 ```bash
-python -m evals.experiments                       # dry run: plan and estimated cost
+python -m evals.experiments --split dev --runs 1      # dry run of the dev pilot: plan and estimated cost
 ```
 
 ```bash
-python -m evals.experiments --run --max-cost 40   # spends money
+python -m evals.experiments --split dev --runs 1 --run --max-cost 4   # spends money
 ```
 
-The estimate uses measured tokens from earlier runs of the same model when there are any, and otherwise a
-heuristic from the prompt and tool-definition size (±50%). Before any run, the heuristic put all four experiments
-at about $39, mostly Sonnet and Opus.
+The estimate uses measured cost per attempt from earlier runs of the same model when there are any (billed where
+reported). Otherwise it uses a heuristic from the prompt and tool-definition size, roster list prices and no prompt
+caching, which errs high (±50%). Before any run, the heuristic put the whole test phase at about $5.
+
+## Comparisons
+
+[`evals/compare.py`](../evals/compare.py) compares two runs case by case, with mailroom-dojo's paired statistics:
+
+- a paired percentile bootstrap of the per-case difference (2,000 resamples, seed 42, cases paired by ID);
+- an exact McNemar test on per-case majority pass/fail;
+- the noise floor, the larger of the two arms' replicate swings.
+
+A case with no complete run in either arm is left out of both. `--confirmatory` applies the plan's decision rules to
+the test-split index: Holm within each family, the superiority rule for H2–H4 with the ceiling flag from the dev
+pilot, and the non-inferiority rule for H1. It writes `docs/figures/confirmatory.md`.
+
+```bash
+python -m evals.compare results/<A> results/<B> --metric task_success
+```
+
+```bash
+python -m evals.compare --confirmatory
+```
 
 ## Report
 
-`python -m evals.report` turns `results/experiments.json` into the case study's figures (light and dark SVGs,
-validated colour-blind-safe palette, direct labels) and a table view for each, plus
-`docs/figures/results-section.md`, which the case study includes.
+`python -m evals.report` turns `results/experiments-test.json` (or `--split dev`) into the case study's figures, as
+light and dark SVGs. They use a validated colour-blind-safe palette with direct labels: Haiku 5.5 blue,
+Qwen3.7-Flash orange, the rest neutral. Each figure gets a table view, and arms marked degraded are labelled. The
+report also writes the confirmatory table, the secondary H1 analyses S8 and S9 (`sensitivity-h1.md`), the other
+secondary outcomes S1–S7 (`secondary.md`, from `evals/secondary.py`, which also runs alone as
+`python -m evals.secondary`), an exploratory failure breakdown (`exploratory-failures.md`), and
+`docs/figures/results-section.md`. The case study includes that section, which lists confirmatory tests first, then
+secondary outcomes, then exploratory material. S5's cheapest-route prices come from the newest
+`results/list-prices-*.json` snapshot of OpenRouter's endpoint listings.
 
 ## Open-weight model on Modal
 
