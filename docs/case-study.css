@@ -6,3 +6,6 @@ td, th { vertical-align: top; }
 td small { display: block; opacity: 0.8; }
 /* Figures: keep the SVGs at their natural width, never wider than the column. */
 img.light-content, img.dark-content { max-width: 100%; height: auto; }
+/* Phones: a wide table scrolls inside its box (scroll-tables.lua), and long code names wrap. */
+.table-responsive { max-width: 100%; }
+:is(p, li) code { overflow-wrap: anywhere; white-space: normal; }
