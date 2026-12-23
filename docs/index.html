@@ -2177,6 +2177,10 @@ td, th { vertical-align: top; }
 td small { display: block; opacity: 0.8; }
 
 img.light-content, img.dark-content { max-width: 100%; height: auto; }
+
+.table-responsive { max-width: 100%; }
+.table-responsive:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+:is(p, li) code { overflow-wrap: anywhere; white-space: normal; }
 </style>
 </head>
 
@@ -2472,6 +2476,7 @@ img.light-content, img.dark-content { max-width: 100%; height: auto; }
 <section id="testing-before-the-experiment" class="level2">
 <h2 class="anchored" data-anchor-id="testing-before-the-experiment">Testing before the experiment</h2>
 <p>Nothing was spent on held-out data until the harness had been checked end to end on the dev split. Each stage was tagged so its runs could never be mistaken for, or reused as, experimental data.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 30%">
@@ -2513,6 +2518,7 @@ img.light-content, img.dark-content { max-width: 100%; height: auto; }
 </tr>
 </tbody>
 </table>
+</div>
 <p>What each stage found, and what was done about it:</p>
 <ul>
 <li><strong>Smoke test.</strong>
@@ -2567,6 +2573,7 @@ img.light-content, img.dark-content { max-width: 100%; height: auto; }
 With caching removed from the estimate, Luna would still cost about 0.46× Haiku. The ratio depends on the frozen request settings; see Limitations.</li>
 </ul></li>
 <li><p><strong>Qwen3.7-Flash and Nemotron 3.5 Lightning are inferior to Haiku</strong> <em>(confirmatory)</em>. Under the rule, “inferior” means the whole interval is below zero, with Holm-adjusted p &lt; .05. It does not say how much worse.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 16%">
@@ -2601,6 +2608,7 @@ With caching removed from the estimate, Luna would still cost about 0.46× Haiku
 </tr>
 </tbody>
 </table>
+</div>
 <ul>
 <li>Two analyses vary the grading <em>(secondary, no decisions)</em>:
 <ul>
@@ -2635,6 +2643,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <h3 class="anchored" data-anchor-id="confirmatory-tests">Confirmatory tests</h3>
 <p>The pre-registered tests, decided by the rules written before any test-split data.</p>
 <p>Confirmatory tests, held-out test split (pre-registered in input/ideas/model-comparison-plan.md).</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 12%">
@@ -2751,6 +2760,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </tr>
 </tbody>
 </table>
+</div>
 <p>What each Δ measures — H1: task success, all cases, candidate minus the reference; H2: task success, all cases, full minus one-line descriptions; H3: first tool right, tool-using cases, 8 minus 25 tools; H4: task success, tool-using cases, JSON minus prose results. In every case the arm predicted better comes first; Δ is in percentage points of per-case success. CI: paired percentile bootstrap, 2000 resamples, seed 42. p: exact McNemar on majority pass/fail, with the Holm-adjusted value (within each family) in brackets. NF: noise floor. H1 non-inferiority margin −8 pp; H2–H4 smallest effect of interest +5 pp.</p>
 <section id="tool-use-by-model-h1" class="level4">
 <h4 class="anchored" data-anchor-id="tool-use-by-model-h1">Tool use by model (H1)</h4>
@@ -2768,6 +2778,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <div id="callout-1" class="callout-1-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Tool use by model on held-out test cases (mean, 95% CI).</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 20%">
@@ -2819,6 +2830,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </div>
 </div>
 </div>
+</div>
 </section>
 <section id="tool-descriptions-h2" class="level4">
 <h4 class="anchored" data-anchor-id="tool-descriptions-h2">Tool descriptions (H2)</h4>
@@ -2836,6 +2848,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <div id="callout-2" class="callout-2-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Task success with one-line vs full tool descriptions.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -2869,6 +2882,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </div>
 </div>
 </div>
+</div>
 </section>
 <section id="toolbox-size-h3" class="level4">
 <h4 class="anchored" data-anchor-id="toolbox-size-h3">Toolbox size (H3)</h4>
@@ -2886,6 +2900,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <div id="callout-3" class="callout-3-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Tool selection with 8 tools vs 25 (17 decoys).</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -2913,6 +2928,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </div>
 </div>
 </div>
+</div>
 </section>
 </section>
 <section id="secondary-outcomes" class="level3">
@@ -2921,6 +2937,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <p>Secondary H1 analyses, held-out test split (no decisions).</p>
 <section id="s8" class="level4">
 <h4 class="anchored" data-anchor-id="s8">S8</h4>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 16%">
@@ -2967,10 +2984,12 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </tr>
 </tbody>
 </table>
+</div>
 <p>Secondary analysis S8: H1 repeated without the ambiguity slice, to show how much that slice moves H1 (its dev cases had a generator flaw, corrected by D5 before any test data). Descriptive only: no Holm correction and no decision; the confirmatory H1 decisions stand as graded (strict grading, all cases).</p>
 </section>
 <section id="s9" class="level4">
 <h4 class="anchored" data-anchor-id="s9">S9</h4>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 16%">
@@ -3017,6 +3036,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </tr>
 </tbody>
 </table>
+</div>
 <p>Secondary analysis S9: H1 repeated with ANSWER keys matched by a fixed alias rule (claim_count for count, expiry_date for date, amount for deductible, …), written after the dev pilot. Descriptive only: no Holm correction and no decision; the confirmatory H1 decisions stand as graded (strict grading, all cases).</p>
 </section>
 <section id="structured-vs-prose-results-s2" class="level4">
@@ -3035,6 +3055,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <div id="callout-4" class="callout-4-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Multi-step task success with prose vs structured tool results (secondary outcome S2; the confirmatory H4 test uses every tool-using case).</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -3068,6 +3089,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </div>
 </div>
 </div>
+</div>
 </section>
 <section id="cost-per-successful-task-s5" class="level4">
 <h4 class="anchored" data-anchor-id="cost-per-successful-task-s5">Cost per successful task (S5)</h4>
@@ -3085,6 +3107,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <div id="callout-5" class="callout-5-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Cost per successful task and success rate.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -3124,6 +3147,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </div>
 </div>
 </div>
+</div>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-6-contents" aria-controls="callout-6" aria-expanded="false" aria-label="Toggle callout">
 <div class="callout-icon-container">
@@ -3141,6 +3165,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <section id="s1-every-metric-every-arm" class="level4">
 <h4 class="anchored" data-anchor-id="s1-every-metric-every-arm">S1 · Every metric, every arm</h4>
 <p><strong>Baseline arms (Experiment 1).</strong> Percent (95% CI over cases), or mean count.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 20%">
@@ -3280,7 +3305,9 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </tr>
 </tbody>
 </table>
+</div>
 <p><strong>Ablation arms (Experiments 2–4).</strong> Percent (95% CI over cases), or mean count.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 14%">
@@ -3458,9 +3485,11 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </tr>
 </tbody>
 </table>
+</div>
 </section>
 <section id="s2-s3-ablations-on-other-case-sets-and-metrics" class="level4">
 <h4 class="anchored" data-anchor-id="s2-s3-ablations-on-other-case-sets-and-metrics">S2, S3 · Ablations on other case sets and metrics</h4>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 16%">
@@ -3531,10 +3560,12 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </tr>
 </tbody>
 </table>
+</div>
 <p>Δ is the baseline arm minus the ablation arm, paired by case (2,000 resamples, seed 42). Descriptive: no p-values, no Holm, no decisions. Resolution is the simulated 80%-power minimum detectable effect for that case set (plan, “Power, computed before data”).</p>
 </section>
 <section id="s4-task-success-by-slice" class="level4">
 <h4 class="anchored" data-anchor-id="s4-task-success-by-slice">S4 · Task success by slice (%)</h4>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 11%">
@@ -3673,9 +3704,11 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </tr>
 </tbody>
 </table>
+</div>
 </section>
 <section id="s5s7-cost-latency-replicate-swing" class="level4">
 <h4 class="anchored" data-anchor-id="s5s7-cost-latency-replicate-swing">S5–S7 · Cost, latency, replicate swing</h4>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 9%">
@@ -3838,6 +3871,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </tr>
 </tbody>
 </table>
+</div>
 <p>S5: billed cost as OpenRouter reports it, over every attempt; <em>discarded</em> is spend on attempts that were not scored. The cheapest route is the lowest list price (USD per million tokens) of any tool-capable endpoint, read 2026-12-11, for context only: the arms ran on the pinned endpoint. S6: latency per episode, seconds. S7: replicate swing, the largest difference in mean case success between two of an arm’s three runs.</p>
 </section>
 </div>
@@ -3864,6 +3898,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 <div id="callout-7" class="callout-7-contents callout-collapse collapse">
 <div class="callout-body-container callout-body">
 <p>Share of episodes with each error type.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 16%">
@@ -3921,8 +3956,10 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </div>
 </div>
 </div>
+</div>
 <!-- Generated by `python -m evals.secondary`; do not edit by hand. -->
 <p>Exploratory: failed test episodes of the four baseline arms, each assigned to the first matching cause in the order listed, from the grade fields alone (no transcripts read). Because only the first match counts, each row is a lower bound for that cause.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 20%">
@@ -3992,6 +4029,7 @@ Haiku’s toolbox-size result rests on first-tool-right, which scores its read-b
 </tr>
 </tbody>
 </table>
+</div>
 </section>
 </section>
 <section id="reading-the-exploratory-material" class="level3">
@@ -4029,6 +4067,7 @@ The confirmation step did its job: every write was approved by a person. But the
 <h2 class="anchored" data-anchor-id="after-the-study-fixing-the-weak-points">After the study: fixing the weak points</h2>
 <p>The registered results above stand as they are. They were produced at the <code>prereg-v1</code> tag (commit <code>db92421</code>) and are regenerated from the run folders by <code>make report</code>. What follows was done after them, for future runs. It is not part of the confirmatory analysis.</p>
 <p>The diagnostics, the pilot and the test runs exposed four weak points. Each fix is the smallest change that removes the cause, and each has a test that reproduces the recorded failure without a model call (<code>tests/test_post_study_fixes.py</code>).</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 25%">
@@ -4071,7 +4110,9 @@ The confirmation step did its job: every write was approved by a person. But the
 </tr>
 </tbody>
 </table>
+</div>
 <p><strong>What the fixes could recover, at most</strong> <em>(exploratory)</em>. This is a ceiling from the recorded test episodes, assuming every repaired line and every renamed key comes out right. It is not a measurement.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -4103,6 +4144,7 @@ The confirmation step did its job: every write was approved by a person. But the
 </tr>
 </tbody>
 </table>
+</div>
 <p>If the fixes worked as intended, most of the gap that made Qwen and Nemotron “inferior” would close. That supports reading H1 as a test of following the answer protocol as much as of the claims work.</p>
 <p>For cost, up to about 89% of Haiku’s input tokens are the system prompt and tool list, repeated each turn. If they were read from cache at a tenth of the price, Haiku’s cost per task would fall from about $0.00102 to about $0.00035. That is an estimate from token counts. Luna, at $0.00012, would still be cheaper.</p>
 <p><strong>How the fixes stay separate from v1.</strong></p>
@@ -4120,6 +4162,7 @@ The confirmation step did its job: every write was approved by a person. But the
 <li>The test split has now been seen. A confirmatory claim about the fixed harness needs freshly generated held-out cases and a new pre-registration.</li>
 </ul>
 <p><strong>Measured on the dev split</strong> <em>(exploratory; <code>results/v2-dev-2026-12-11.md</code>, $0.79)</em>. With the user’s approval, every configuration ran on the 98 dev cases, 3 runs each, with the fixes on. That is 2,940 episodes, with no integrity failures. A small 8-case check came first (<code>results/diagnostics-v2-2026-12-11.md</code>, $0.035).</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 17%">
@@ -4168,6 +4211,7 @@ The confirmation step did its job: every write was approved by a person. But the
 </tr>
 </tbody>
 </table>
+</div>
 <ul>
 <li><strong>Answer repair does most of the work.</strong>
 <ul>
@@ -4204,6 +4248,7 @@ The confirmation step did its job: every write was approved by a person. But the
 <section id="limitations" class="level2">
 <h2 class="anchored" data-anchor-id="limitations">Limitations</h2>
 <p><strong>What 102 cases can resolve.</strong> This is the simulated minimum detectable effect at 80% power for a paired difference in per-case success, 3 runs per case, computed before any data:</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -4238,6 +4283,7 @@ The confirmation step did its job: every write was approved by a person. But the
 </tr>
 </tbody>
 </table>
+</div>
 <p>Three consequences:</p>
 <ul>
 <li>Effects smaller than these are reported as inconclusive, not as “no difference”.</li>
@@ -4273,6 +4319,7 @@ The pinning rule excludes 4-bit hosts, because they would measure the host’s q
 </ul></li>
 <li><p>Against an estimate that assumes no caching, billed cost was 0.26× for Luna, 0.53× for Qwen, 0.73× for Nemotron and 1.00× for Haiku.</p></li>
 <li><p>Caching explains part of the cost ranking. Token volume explains the rest. Per episode:</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -4304,6 +4351,7 @@ The pinning rule excludes 4-bit hosts, because they would measure the host’s q
 </tr>
 </tbody>
 </table>
+</div>
 <p>Without caching, Luna would cost about 0.46× Haiku per task rather than 0.12×.</p></li>
 <li><p>Cache hit rates depend on how the runs were made: three replicates back to back, at concurrency 8, with no cache markers. The cached-input column in the S5 table is exploratory, because it was not pre-specified. Haiku with explicit cache markers would cost less than measured here, so the cost ratios hold for these settings only.</p></li>
 <li><p>Spend: $2.47 of the $7 cap through the test runs, $3.30 with the post-study runs. The cap was never reached, so the worst-case overshoot described in the plan never happened.</p></li>
@@ -4352,6 +4400,7 @@ The pinning rule excludes 4-bit hosts, because they would measure the host’s q
 <section id="deviations-from-the-plan" class="level2">
 <h2 class="anchored" data-anchor-id="deviations-from-the-plan">Deviations from the plan</h2>
 <p>Six deviations from the plan are logged, and all of them were made before any test data existed. The full entries are in the plan’s <a href="https://github.com/Exios66/claims-desk-mcp/blob/main/input/ideas/model-comparison-plan.md#deviations-log">Deviations Log</a>.</p>
+<div class="table-responsive">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -4398,11 +4447,30 @@ The pinning rule excludes 4-bit hosts, because they would measure the host’s q
 </tr>
 </tbody>
 </table>
+</div>
 <p>Code: <a href="https://github.com/Exios66/claims-desk-mcp">github.com/Exios66/claims-desk-mcp</a></p>
 </section>
 
 </main>
 <!-- /main column -->
+<script>
+// Let keyboard users scroll a table that is wider than the page. Tables that fit stay out of the tab order.
+(() => {
+  const boxes = document.querySelectorAll(".table-responsive");
+  const update = () => boxes.forEach((box) => {
+    if (box.scrollWidth > box.clientWidth) {
+      box.tabIndex = 0;
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", "Table, scrolls sideways");
+    } else {
+      ["tabindex", "role", "aria-label"].forEach((name) => box.removeAttribute(name));
+    }
+  });
+  // Also runs when a collapsed section opens and its table gets a size.
+  const observer = new ResizeObserver(update);
+  boxes.forEach((box) => observer.observe(box));
+})();
+</script>
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     // Ensure there is a toggle, if there isn't float one in the top right
