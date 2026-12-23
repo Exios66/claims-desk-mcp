@@ -8,4 +8,5 @@ td small { display: block; opacity: 0.8; }
 img.light-content, img.dark-content { max-width: 100%; height: auto; }
 /* Phones: a wide table scrolls inside its box (scroll-tables.lua), and long code names wrap. */
 .table-responsive { max-width: 100%; }
+.table-responsive:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 :is(p, li) code { overflow-wrap: anywhere; white-space: normal; }

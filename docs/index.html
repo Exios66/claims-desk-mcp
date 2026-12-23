@@ -2179,6 +2179,7 @@ td small { display: block; opacity: 0.8; }
 img.light-content, img.dark-content { max-width: 100%; height: auto; }
 
 .table-responsive { max-width: 100%; }
+.table-responsive:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 :is(p, li) code { overflow-wrap: anywhere; white-space: normal; }
 </style>
 </head>
@@ -4452,6 +4453,24 @@ The pinning rule excludes 4-bit hosts, because they would measure the host’s q
 
 </main>
 <!-- /main column -->
+<script>
+// Let keyboard users scroll a table that is wider than the page. Tables that fit stay out of the tab order.
+(() => {
+  const boxes = document.querySelectorAll(".table-responsive");
+  const update = () => boxes.forEach((box) => {
+    if (box.scrollWidth > box.clientWidth) {
+      box.tabIndex = 0;
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", "Table, scrolls sideways");
+    } else {
+      ["tabindex", "role", "aria-label"].forEach((name) => box.removeAttribute(name));
+    }
+  });
+  addEventListener("resize", update);
+  addEventListener("load", update);
+  update();
+})();
+</script>
 <script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     // Ensure there is a toggle, if there isn't float one in the top right

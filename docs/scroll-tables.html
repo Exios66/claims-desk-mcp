@@ -1,0 +1,18 @@
+<script>
+// Let keyboard users scroll a table that is wider than the page. Tables that fit stay out of the tab order.
+(() => {
+  const boxes = document.querySelectorAll(".table-responsive");
+  const update = () => boxes.forEach((box) => {
+    if (box.scrollWidth > box.clientWidth) {
+      box.tabIndex = 0;
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", "Table, scrolls sideways");
+    } else {
+      ["tabindex", "role", "aria-label"].forEach((name) => box.removeAttribute(name));
+    }
+  });
+  addEventListener("resize", update);
+  addEventListener("load", update);
+  update();
+})();
+</script>

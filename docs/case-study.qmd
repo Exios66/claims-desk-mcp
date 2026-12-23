@@ -8,6 +8,7 @@ format:
     css: case-study.css
     filters:
       - scroll-tables.lua
+    include-after-body: scroll-tables.html
     theme:
       light: flatly
       dark: darkly
