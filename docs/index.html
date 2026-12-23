@@ -4466,9 +4466,9 @@ The pinning rule excludes 4-bit hosts, because they would measure the host’s q
       ["tabindex", "role", "aria-label"].forEach((name) => box.removeAttribute(name));
     }
   });
-  addEventListener("resize", update);
-  addEventListener("load", update);
-  update();
+  // Also runs when a collapsed section opens and its table gets a size.
+  const observer = new ResizeObserver(update);
+  boxes.forEach((box) => observer.observe(box));
 })();
 </script>
 <script id="quarto-html-after-body" type="application/javascript">
