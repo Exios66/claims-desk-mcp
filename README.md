@@ -173,6 +173,11 @@ The case study's source is [docs/case-study.qmd](docs/case-study.qmd) (Quarto); 
 section from `results/`. `make site` renders it to `docs/index.html`, one self-contained file that GitHub Pages serves
 from `docs/`.
 
+Its look and header follow the [portfolio](https://exios66.github.io/resume/), without a Quarto theme:
+[docs/case-study.css](docs/case-study.css) holds the styles, [docs/case-study.js](docs/case-study.js) the search, menus
+and animations, [docs/case-study.lua](docs/case-study.lua) turns Quarto blocks into page components, and `docs/site/`
+has the header, hero and footer. The page works without JavaScript, and all motion is off for readers who ask for less.
+
 ## Roadmap
 
 | Milestone | Status |

@@ -1,18 +1,23 @@
 ---
-title: "Claims desk MCP: safe, measurable tool access for agents"
-subtitle: "An MCP server for a fictional insurer's claims desk, with role-based tools, a human confirmation step, and a 200-case tool-call eval"
+pagetitle: "Claims Desk MCP: safe, measurable tool access for agents"
+description-meta: "An MCP server for a fictional insurer's claims desk, with role-based tools, a human confirmation step, and a 200-case tool-call eval."
+lang: en
 format:
   html:
+    minimal: true
+    theme: none
+    title-block-style: none
     toc: true
-    respect-user-color-scheme: true
+    toc-depth: 3
     css: case-study.css
     filters:
-      - scroll-tables.lua
-    include-after-body: scroll-tables.html
-    theme:
-      light: flatly
-      dark: darkly
+      - case-study.lua
+    include-in-header: site/head.html
+    include-before-body: site/header.html
+    include-after-body: site/footer.html
 ---
+
+{{< include site/hero.qmd >}}
 
 ## The problem
 

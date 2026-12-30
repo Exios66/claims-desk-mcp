@@ -5,11 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent / "figures"
+# The case study's own tokens (case-study.css).
 THEMES = {
-    "light": {"bg": "#ffffff", "box": "#f9f9f9", "ink": "#191919", "ink2": "#666666", "line": "#c2c2c2",
-              "accent": "#257de0", "accent_bg": "#eef5fd"},
-    "dark": {"bg": "#191919", "box": "#222222", "ink": "#efefef", "ink2": "#9c9c9c", "line": "#474747",
-             "accent": "#338ced", "accent_bg": "#16263a"},
+    "light": {"bg": "#ffffff", "box": "#f3f6f5", "ink": "#10252a", "ink2": "#425154", "line": "#b4c4c4",
+              "accent": "#0e6f7a", "accent_bg": "#e3f0f0"},
+    "dark": {"bg": "#071a1e", "box": "#0d262b", "ink": "#e6edef", "ink2": "#b7c7c8", "line": "#3c5c62",
+             "accent": "#5cc6d0", "accent_bg": "#123a40"},
 }
 
 
