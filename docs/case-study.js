@@ -176,6 +176,13 @@
   })();
 
   function goTo(section) {
+    // A heading in a closed note: open the note at once, because nothing in it can be scrolled to while it unfolds.
+    for (let note = section.heading.closest("details"); note; note = note.parentElement.closest("details")) {
+      note.classList.add("at-once");
+      note.open = true;
+      void note.offsetHeight;
+      note.classList.remove("at-once");
+    }
     if (location.hash === `#${section.id}`) section.heading.scrollIntoView();
     else location.hash = section.id;
     section.heading.tabIndex = -1;
@@ -231,6 +238,10 @@
     const chapter = passed.findLast((heading) => heading.tagName === "H2");
     dock.classList.toggle("is-away", !chapter);
     if (!chapter) setDockMenuIfOpen(false);
+    else if (dockLabel.textContent !== titleOf.get(chapter)) {
+      dockLabel.textContent = titleOf.get(chapter);
+      if (!still()) dockLabel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: EASE });
+    }
     dockButton.style.setProperty("--read", clamp(scrollY / (root.scrollHeight - innerHeight)).toFixed(3));
     const inContents = (heading) => tocLinks.find((link) => link.hash === `#${CSS.escape(heading.id)}` || decodeURIComponent(link.hash) === `#${heading.id}`);
     const heading = passed.findLast((h) => inContents(h)) || headings[0];
@@ -243,10 +254,6 @@
     $$("#TOC > ul > li:not(.toc-mark)").forEach((item) => item.classList.toggle("is-here", item === branch));
     moveMark(link);
     if (chapter) {
-      if (dockLabel.textContent !== titleOf.get(chapter)) {
-        dockLabel.textContent = titleOf.get(chapter);
-        if (!still()) dockLabel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: EASE });
-      }
       $$("a", dockMenu).forEach((a) => a.hash === `#${chapter.id}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
     }
   }

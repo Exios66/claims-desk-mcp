@@ -302,6 +302,7 @@ html:not(.js) .note-state { display: none; }
 .note-body { padding: 0 16px 8px; }
 .note::details-content { height: 0; overflow: clip; transition: height var(--motion-slow) var(--motion-ease), content-visibility var(--motion-slow) allow-discrete; }
 .note[open]::details-content { height: auto; }
+.note.at-once::details-content { transition: none; }
 
 /* Morphing text (case-study.js) */
 .morph { position: relative; display: inline-block; white-space: pre; }
