@@ -12,10 +12,9 @@ to docs/figures/:
 Figures (one per experiment, plus the overview): success-by-model, toolbox-size, error-types,
 cost-vs-success, descriptions, result-format.
 
-Design follows the dataviz reference palette: the two ablation models get the categorical colours
-(Haiku 5.5 blue, Qwen3.7-Flash orange; Sonnet and Opus on the direct path keep orange and aqua), every
-other roster model is neutral grey and named by its direct label, validated for colour-vision deficiency in light and
-dark (scripts in the dataviz skill; all checks pass). Text stays in ink colours; every mark is direct-
+Design follows the portfolio's palette (THEMES below): the two ablation models get the categorical colours
+(Haiku 5.5 teal, Qwen3.7-Flash indigo; on the direct path Sonnet is indigo and Opus magenta), and every
+other roster model is neutral grey and named by its direct label. Text stays in ink colours; every mark is direct-
 labelled or named on an axis, and every figure has a table view. Thin marks: dots with surface rings,
 2px lines, hairline grids, no dual axes.
 
@@ -39,15 +38,17 @@ from evals.registry import roster
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "figures"
 
+# Surfaces, inks and the first two series colors are the portfolio's tokens (docs/case-study.css and the
+# portfolio's --chart-1 and --chart-2), so a chart sits on the page without a box of its own around it.
 THEMES = {
-    "light": {"surface": "#ffffff", "ink": "#191919", "ink2": "#666666", "grid": "#e7e7e7", "axis": "#c2c2c2",
-              "series": {"claude-haiku-5-5": "#257de0", "claude-sonnet-5-5": "#f47230",
-                         "claude-opus-5-5": "#00b894", "anthropic/claude-haiku-5.5": "#257de0",
-                         "qwen/qwen3.7-flash": "#f47230"}, "other": "#666666"},
-    "dark": {"surface": "#191919", "ink": "#efefef", "ink2": "#9c9c9c", "grid": "#303030", "axis": "#474747",
-             "series": {"claude-haiku-5-5": "#338ced", "claude-sonnet-5-5": "#e76624",
-                        "claude-opus-5-5": "#00a888", "anthropic/claude-haiku-5.5": "#338ced",
-                        "qwen/qwen3.7-flash": "#e76624"}, "other": "#9c9c9c"},
+    "light": {"surface": "#ffffff", "ink": "#10252a", "ink2": "#425154", "grid": "#dce5e4", "axis": "#b4c4c4",
+              "series": {"claude-haiku-5-5": "#008b9a", "claude-sonnet-5-5": "#4f5fc4",
+                         "claude-opus-5-5": "#b32474", "anthropic/claude-haiku-5.5": "#008b9a",
+                         "qwen/qwen3.7-flash": "#4f5fc4"}, "other": "#5f7073"},
+    "dark": {"surface": "#071a1e", "ink": "#e6edef", "ink2": "#b7c7c8", "grid": "#1d3a40", "axis": "#3c5c62",
+             "series": {"claude-haiku-5-5": "#2aa3b0", "claude-sonnet-5-5": "#7c86f0",
+                        "claude-opus-5-5": "#ff84c2", "anthropic/claude-haiku-5.5": "#2aa3b0",
+                        "qwen/qwen3.7-flash": "#7c86f0"}, "other": "#9fb2b4"},
 }
 MODEL_ORDER = [*roster().ids, "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
 NICE = {"claude-haiku-5-5": "Haiku 5.5", "claude-sonnet-5-5": "Sonnet 5.5", "claude-opus-5-5": "Opus 5.5",
