@@ -6,7 +6,8 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
-    "mcp>=2.3,<3",
+    # 2.4 leaves the titles out of generated tool schemas, so they no longer match ci/tool_schemas.json.
+    "mcp>=2.3,<2.4",
 ]
 
 [project.optional-dependencies]
