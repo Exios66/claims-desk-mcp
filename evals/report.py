@@ -12,10 +12,9 @@ to docs/figures/:
 Figures (one per experiment, plus the overview): success-by-model, toolbox-size, error-types,
 cost-vs-success, descriptions, result-format.
 
-Design follows the dataviz reference palette: the two ablation models get the categorical colours
-(Haiku 5.5 blue, Qwen3.7-Flash orange; Sonnet and Opus on the direct path keep orange and aqua), every
-other roster model is neutral grey and named by its direct label, validated for colour-vision deficiency in light and
-dark (scripts in the dataviz skill; all checks pass). Text stays in ink colours; every mark is direct-
+Design follows the portfolio's palette (THEMES below): the two ablation models get the categorical colours
+(Haiku 5.5 teal, Qwen3.7-Flash indigo; on the direct path Sonnet is indigo and Opus magenta), and every
+other roster model is neutral grey and named by its direct label. Text stays in ink colours; every mark is direct-
 labelled or named on an axis, and every figure has a table view. Thin marks: dots with surface rings,
 2px lines, hairline grids, no dual axes.
 

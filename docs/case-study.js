@@ -9,7 +9,6 @@
   const main = $("main");
   const still = () => matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)").matches;
   const EASE = "cubic-bezier(.2, .7, .2, 1)";
-  const SETTLE = "cubic-bezier(.3, 1.35, .45, 1)";
   const clamp = (x, low = 0, high = 1) => Math.min(high, Math.max(low, x));
 
   const make = (tag, className, text) => {
@@ -22,7 +21,7 @@
   const stagger = (nodes) => nodes.forEach((node, i) => node.style.setProperty("--i", i));
 
   /* ---------- Text morph ----------
-     Letters the old and new text share glide to their new places; the rest lift out and settle in. */
+     Letters the old and new text share glide to their new places; the rest fade. */
   const shared = (a, b) => { // longest common subsequence: index in b -> index in a
     const size = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
     for (let i = a.length - 1; i >= 0; i--) {
@@ -69,14 +68,13 @@
     to.forEach((span, j) => {
       running.push(pairs.has(j)
         ? span.animate([{ transform: `translateX(${oldLeft[pairs.get(j)] - span.offsetLeft}px)` }, { transform: "none" }], { duration: 320, easing: EASE })
-        : span.animate([{ opacity: 0, transform: "translateY(.5em)", filter: "blur(3px)" }, { opacity: 1, transform: "none", filter: "none" }],
-          { duration: 280, delay: 60 + j * 8, easing: SETTLE, fill: "backwards" }));
+        : span.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 80, easing: EASE, fill: "backwards" }));
     });
     letters(old, "morph-old").forEach((span, i) => {
       if (kept.has(i)) return;
       span.style.left = `${oldLeft[i]}px`;
       element.append(span);
-      running.push(span.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-.5em)", filter: "blur(3px)" }], { duration: 180, easing: "ease-in", fill: "forwards" }));
+      running.push(span.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: "forwards" }));
     });
     const settle = () => { element.classList.remove("morph"); element.textContent = text; morphs.delete(element); };
     morphs.set(element, { text, stop() { running.forEach((animation) => animation.cancel()); settle(); } });
@@ -211,21 +209,16 @@
   const setDockMenu = menu(dockButton, dockMenu);
   dockMenu.addEventListener("click", (event) => { if (event.target.closest("a")) setDockMenu(false); });
 
-  // The marker crawls between entries: it stretches to cover both, then gathers itself at the new one.
-  let markAt = null;
+  let markPlaced = false; // the first placement, and one after a resize, does not slide
   function moveMark(link) {
     if (!mark.isConnected || !link || !link.offsetParent) return;
     const list = mark.parentElement;
     const top = link.getBoundingClientRect().top - list.getBoundingClientRect().top;
-    const to = { top, height: link.offsetHeight };
-    const shape = ({ top: y, height }) => `translateY(${y}px) scaleY(${height})`;
-    mark.style.transform = shape(to);
-    if (markAt && markAt.top !== to.top && !still()) {
-      const y = Math.min(markAt.top, to.top);
-      const both = { top: y, height: Math.max(markAt.top + markAt.height, to.top + to.height) - y };
-      mark.animate([{ transform: shape(markAt), easing: "ease-in" }, { transform: shape(both), easing: EASE, offset: .4 }, { transform: shape(to) }], { duration: 380 });
-    }
-    markAt = to;
+    if (!markPlaced) mark.style.transition = "none";
+    mark.style.transform = `translateY(${top}px) scaleY(${link.offsetHeight})`;
+    void mark.offsetWidth;
+    mark.style.transition = "";
+    markPlaced = true;
   }
 
   const header = $(".site-header");
@@ -250,7 +243,10 @@
     $$("#TOC > ul > li:not(.toc-mark)").forEach((item) => item.classList.toggle("is-here", item === branch));
     moveMark(link);
     if (chapter) {
-      morph(dockLabel, titleOf.get(chapter));
+      if (dockLabel.textContent !== titleOf.get(chapter)) {
+        dockLabel.textContent = titleOf.get(chapter);
+        if (!still()) dockLabel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: EASE });
+      }
       $$("a", dockMenu).forEach((a) => a.hash === `#${chapter.id}` ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
     }
   }
@@ -258,9 +254,9 @@
   let scrollFrame = 0;
   const queueScroll = () => { scrollFrame ||= requestAnimationFrame(() => { scrollFrame = 0; onScroll(); }); };
   addEventListener("scroll", queueScroll, { passive: true });
-  addEventListener("resize", () => { currentId = null; markAt = null; queueScroll(); });
+  addEventListener("resize", () => { currentId = null; markPlaced = false; queueScroll(); });
   onScroll();
-  document.fonts?.ready.then(() => { currentId = null; markAt = null; queueScroll(); });
+  document.fonts?.ready.then(() => { currentId = null; markPlaced = false; queueScroll(); });
 
   /* ---------- Search ---------- */
   const search = $(".search");
@@ -292,9 +288,6 @@
       setSiteMenu(false);
       setDockMenu(false);
       input.focus({ preventScroll: true });
-      if (!still()) { // anticipation: the pill gathers itself before it grows
-        $(".search-pill", search).animate([{ transform: "none" }, { transform: "scale(1.08, .88)", offset: .4 }, { transform: "none" }], { duration: 200, easing: "ease-out" });
-      }
     } else {
       input.value = "";
       showResults("");
@@ -341,7 +334,6 @@
   function showResults(query) {
     const tokens = tokensOf(query);
     const show = tokens.length > 0;
-    const wasShown = !panel.hidden;
     panel.hidden = !show;
     input.setAttribute("aria-expanded", show);
     if (!show) { options = []; results.replaceChildren(); status.textContent = ""; setActive(-1); return; }
@@ -370,12 +362,15 @@
     results.replaceChildren(...options.map(({ item }) => item));
     stagger(options.map(({ item }) => item).filter((item) => item.classList.contains("is-new")));
     const count = hits.length ? `${hits.length} ${hits.length === 1 ? "section matches" : "sections match"}` : "No section matches";
-    if (wasShown) morph(status, count);
-    else status.textContent = count;
+    status.textContent = count;
     setActive(0);
   }
 
-  glass.addEventListener("click", () => isSearching() ? options[active]?.run() ?? input.focus() : setSearch(true));
+  glass.addEventListener("click", () => {
+    if (!isSearching()) setSearch(true);
+    else if (options[active]) options[active].run();
+    else input.focus();
+  });
   closeButton.addEventListener("click", () => { setSearch(false); glass.focus(); });
   input.addEventListener("input", () => showResults(input.value));
   search.addEventListener("submit", (event) => { event.preventDefault(); options[active]?.run(); });
@@ -452,70 +447,48 @@
   /* ---------- Notes ---------- */
   $$(".note").forEach((note) => note.addEventListener("toggle", () => morph($(".note-state", note), note.open ? "Hide" : "Show")));
 
-  /* ---------- Cover: calls travel the drawing's arcs ----------
-     Three reads go out to their tools; the write goes to the last tool, on to the record, and waits for the person's
-     yes before it lands in the audit trail. Plays once when the drawing is in view, and again on click. */
+  /* ---------- Cover: one call travels the drawing's arcs ----------
+     Still until the pointer comes over the drawing or someone taps it. Then a single dot goes to the tool that
+     writes, on to the record, and to the person's yes. */
   (() => {
     const svg = $(".page-cover svg");
     if (!svg || !svg.animate) return;
-    const arcs = $$(".cv-accent", svg); // three reads, the write, tool to record, record to person
-    const dots = $$(".cv-dot, .cv-dotsoft", svg).filter((dot) => dot.getAttribute("cx") === "101");
-    const trail = $$(".cv-dotsoft", svg).filter((dot) => dot.getAttribute("cx") === "290");
+    const arcs = $$(".cv-accent", svg).slice(3); // the write, tool to record, record to person
     const check = $(".cv-pulse", svg);
-    if (arcs.length !== 6 || dots.length !== 4 || !check) return;
+    if (arcs.length !== 3 || !check) return;
     let playing = false;
 
-    // Follow a path at an eased pace. The token stretches with its speed and squashes as it lands.
-    async function ride(path, duration, delay = 0) {
+    async function ride(path, duration) {
       const token = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-      token.setAttribute("r", "3");
+      token.setAttribute("r", "2.5");
       token.setAttribute("class", "cv-token");
       svg.append(token);
       const length = path.getTotalLength();
       const STEPS = 28;
-      const ease = (t) => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
       const frames = Array.from({ length: STEPS + 1 }, (_, i) => {
         const t = i / STEPS;
-        const along = ease(t) * length;
-        const at = path.getPointAtLength(along);
-        const ahead = path.getPointAtLength(Math.min(length, along + .5));
-        const behind = path.getPointAtLength(Math.max(0, along - .5));
-        const angle = Math.atan2(ahead.y - behind.y, ahead.x - behind.x);
-        const speed = Math.sin(Math.PI * t) ** 2;
-        return { transform: `translate(${at.x}px, ${at.y}px) rotate(${angle}rad) scale(${1 + speed * .7}, ${1 - speed * .3})`, opacity: i ? 1 : 0 };
+        const at = path.getPointAtLength((1 - Math.cos(Math.PI * t)) / 2 * length);
+        return { transform: `translate(${at.x}px, ${at.y}px)`, opacity: Math.min(1, t * 6, (1 - t) * 6) };
       });
-      await token.animate(frames, { duration, delay, fill: "both" }).finished;
-      await token.animate([{ transform: `${frames.at(-1).transform} scale(.6, 1.5)`, opacity: 1 }, { transform: `${frames.at(-1).transform} scale(0)`, opacity: 0 }], { duration: 140 }).finished;
+      await token.animate(frames, { duration, fill: "both" }).finished;
       token.remove();
     }
-    const pop = (node, scale) => {
-      node.style.transformBox = "fill-box";
-      node.style.transformOrigin = "50% 50%";
-      return node.animate([{ transform: "none" }, { transform: "scale(.8)", offset: .2 }, { transform: `scale(${scale})`, offset: .5 }, { transform: "scale(.95)", offset: .75 }, { transform: "none" }], { duration: 420, easing: "ease-out" }).finished;
-    };
     async function play() {
       if (playing || still()) return;
       playing = true;
-      await Promise.all([0, 1, 2].map((i) => ride(arcs[i], 700, i * 130).then(() => pop(dots[i], 1.5))));
-      await ride(arcs[3], 700);
-      pop(dots[3], 1.5);
-      await ride(arcs[4], 760);
-      await ride(arcs[5], 420);
-      await pop(check, 1.28);
-      trail.forEach((dot, i) => dot.animate([{ fillOpacity: .2 }, { fillOpacity: 1, offset: .3 }, { fillOpacity: .2 }], { duration: 600, delay: i * 70 }));
+      await ride(arcs[0], 640);
+      await ride(arcs[1], 640);
+      await ride(arcs[2], 400);
+      await check.animate([{ transform: "none" }, { transform: "scale(1.08)" }, { transform: "none" }], { duration: 420, easing: "ease-in-out" }).finished;
       playing = false;
     }
-    new IntersectionObserver((entries, observer) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
-      setTimeout(play, 700); // after the page has settled
-    }, { threshold: .6 }).observe(svg);
+    svg.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") play(); });
     svg.addEventListener("click", play);
   })();
 
   /* ---------- Enlarged figures ----------
-     Genie: the image is drawn in thin rows that leave the button one after another, so it pours out of the
-     button and back into it. The canvas only shows the way there; at rest it is an ordinary <img>. */
+     A quiet genie: the image grows from its own place on the page and goes back there. It is drawn in thin rows that
+     leave a moment apart, so its sides bend slightly. The canvas only shows the way; at rest it is an ordinary <img>. */
   (() => {
     const box = $(".lightbox");
     if (!box?.showModal) return;
@@ -537,36 +510,32 @@
       ink.fillStyle = getComputedStyle(stage).backgroundColor;
       ink.fillRect(0, 0, copy.width, copy.height);
       ink.drawImage(image, -stage.scrollLeft * ratio, 0, image.offsetWidth * ratio, image.offsetHeight * ratio);
-      ink.strokeStyle = getComputedStyle(root).getPropertyValue("--brand"); // an edge, so the funnel shows on a page of the same color
-      ink.globalAlpha = .55;
-      ink.lineWidth = 3 * ratio;
-      ink.strokeRect(0, 0, copy.width, copy.height);
       return copy;
     }
 
     function pour(opening) {
       const ratio = Math.min(devicePixelRatio || 1, 2);
       const rect = stage.getBoundingClientRect();
-      const neck = from.button.getBoundingClientRect();
-      const neckX = neck.left + neck.width / 2;
-      const neckY = clamp(neck.top + neck.height / 2, 0, innerHeight);
       const picture = snapshot(rect, ratio);
+      // Where the same part of the image sits on the page.
+      const small = visibleImage(from.figure).getBoundingClientRect();
+      const scale = small.width / image.offsetWidth;
+      const home = { left: small.left + stage.scrollLeft * scale, top: small.top, width: rect.width * scale, height: rect.height * scale };
       canvas.width = innerWidth * ratio;
       canvas.height = innerHeight * ratio;
       const ROWS = Math.min(240, Math.ceil(rect.height / 2));
-      const SPREAD = .9; // how far the last row trails the first
-      const leadsTop = neckY > rect.top + rect.height / 2; // the edge furthest from the button leaves first
-      const ease = (t) => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
-      const DURATION = opening ? 560 : 460;
+      const SPREAD = .06; // how far the last row trails the first: a hint of a bend, so chart text stays upright
+      const topFirst = home.top + home.height / 2 > rect.top + rect.height / 2; // the edge with furthest to go leads
+      const ease = (t) => (1 - Math.cos(Math.PI * t)) / 2;
+      const DURATION = opening ? 340 : 280;
 
       const draw = (progress) => {
         pen.setTransform(ratio, 0, 0, ratio, 0, 0);
         pen.clearRect(0, 0, innerWidth, innerHeight);
         const edge = (v) => {
-          const e = ease(clamp(progress * (1 + SPREAD) - SPREAD * (leadsTop ? v : 1 - v)));
-          const width = 10 + (rect.width - 10) * e;
-          const middle = neckX + (rect.left + rect.width / 2 - neckX) * e;
-          return { y: neckY + (rect.top + v * rect.height - neckY) * e, left: middle - width / 2, width };
+          const e = ease(clamp(progress * (1 + SPREAD) - SPREAD * (topFirst ? v : 1 - v)));
+          const mix = (a, b) => a + (b - a) * e;
+          return { y: mix(home.top + v * home.height, rect.top + v * rect.height), left: mix(home.left, rect.left), width: mix(home.width, rect.width) };
         };
         let above = edge(0);
         for (let row = 0; row < ROWS; row++) {
@@ -590,7 +559,7 @@
         requestAnimationFrame(step);
       }).finally(() => pen.clearRect(0, 0, innerWidth, innerHeight));
     }
-    // If a browser cannot draw the image, the figure still opens and closes, only without the pour.
+    // If a browser cannot draw the image, the figure still opens and closes, only without the movement.
     async function tryPour(opening) {
       if (still()) return;
       box.classList.add("is-pouring");
@@ -614,7 +583,6 @@
       box.showModal();
       root.style.overflow = "hidden";
       stage.scrollLeft = 0;
-      figure.classList.add("is-out");
       stage.focus({ preventScroll: true });
       await tryPour(true);
       busy = false;
@@ -630,8 +598,6 @@
     box.addEventListener("close", () => {
       box.classList.remove("is-closing", "is-pouring");
       root.style.overflow = "";
-      from.figure.classList.remove("is-out");
-      if (!still()) from.button.animate([{ transform: "none" }, { transform: "scale(1.2, .85)", offset: .3 }, { transform: "scale(.95, 1.06)", offset: .6 }, { transform: "none" }], { duration: 320, easing: "ease-out" });
       from.button.focus({ preventScroll: true });
       busy = false;
     });
